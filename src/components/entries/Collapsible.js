@@ -100,7 +100,8 @@ export default function CollapsibleEntry(props) {
                 <Component
                   { ...entry }
                   element={ element }
-                  key={ id } />
+                  key={ id }
+                  translate={ translate } />
               );
             })
           }

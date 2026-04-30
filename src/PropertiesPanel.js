@@ -19,6 +19,8 @@ import Group from './components/Group';
 
 import Placeholder from './components/Placeholder';
 
+import translateFallback from './components/util/translateFallback';
+
 import {
   DescriptionContext,
   ErrorsContext,
@@ -119,6 +121,7 @@ const DEFAULT_TOOLTIP = {};
  * @param {HTMLElement} [props.feelPopupContainer]
  * @param {Function} [props.getFeelPopupLinks]
  * @param {Object} [props.eventBus]
+ * @param {Function} [props.translate]
  */
 export default function PropertiesPanel(props) {
   const {
@@ -132,7 +135,8 @@ export default function PropertiesPanel(props) {
     descriptionLoaded,
     tooltipConfig,
     tooltipLoaded,
-    eventBus
+    eventBus,
+    translate = translateFallback
   } = props;
 
   // set-up layout context
@@ -222,7 +226,8 @@ export default function PropertiesPanel(props) {
   };
 
   const propertiesPanelContext = {
-    element
+    element,
+    translate
   };
 
   // empty state
@@ -258,7 +263,8 @@ export default function PropertiesPanel(props) {
                           <Component
                             { ...group }
                             key={ id }
-                            element={ element } />
+                            element={ element }
+                            translate={ translate } />
                         );
                       })
                     }

@@ -24,6 +24,8 @@ import {
   DeleteIcon
 } from '../icons';
 
+import translateFallback from '../util/translateFallback';
+
 { /* Required to break up imports, see https://github.com/babel/babel/issues/15156 */ }
 
 /**
@@ -53,6 +55,7 @@ export default function List(props) {
     onAdd,
     onRemove,
     autoFocusEntry,
+    translate = translateFallback,
     ...restProps
   } = props;
 
@@ -115,14 +118,14 @@ export default function List(props) {
         >
           <button
             type="button"
-            title="Create new list item"
+            title={ translate('Create new list item') }
             onClick={ addItem }
             class="bio-properties-panel-add-entry"
           >
             <CreateIcon />
             {
               !hasItems ? (
-                <span class="bio-properties-panel-add-entry-label">Create</span>
+                <span class="bio-properties-panel-add-entry-label">{ translate('Create') }</span>
               )
                 : null
             }
@@ -130,7 +133,7 @@ export default function List(props) {
           {
             hasItems && (
               <div
-                title={ `List contains ${items.length} item${items.length != 1 ? 's' : ''}` }
+                title={ translate(`List contains {numOfItems} item${items.length != 1 ? 's' : ''}`, { numOfItems: items.length }) }
                 class="bio-properties-panel-list-badge"
               >
                 { items.length }
@@ -141,7 +144,7 @@ export default function List(props) {
             hasItems && (
               <button
                 type="button"
-                title="Toggle list item"
+                title={ translate('Toggle list item') }
                 class="bio-properties-panel-arrow"
               >
                 <ArrowIcon class={ open ? 'bio-properties-panel-arrow-down' : 'bio-properties-panel-arrow-right' } />
@@ -162,6 +165,7 @@ export default function List(props) {
             newItems={ newItems }
             onRemove={ onRemove }
             open={ open }
+            translate={ translate }
           />
         )
       }
@@ -179,6 +183,7 @@ function ItemsList(props) {
     newItems,
     onRemove,
     open,
+    translate = translateFallback,
     ...restProps
   } = props;
 
@@ -226,12 +231,13 @@ function ItemsList(props) {
             id={ id }
             index={ index }
             item={ item }
-            open={ item === newItem } />
+            open={ item === newItem }
+            translate={ translate } />
           {
             onRemove && (
               <button
                 type="button"
-                title="Delete item"
+                title={ translate('Delete item') }
                 class="bio-properties-panel-remove-entry bio-properties-panel-remove-list-entry"
                 onClick={ () => onRemove && onRemove(item) }
               ><DeleteIcon /></button>

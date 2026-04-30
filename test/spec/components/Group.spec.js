@@ -307,6 +307,61 @@ describe('<Group>', function() {
   });
 
 
+  describe('translation', function() {
+
+    const translate = str => `Translated: ${str}`;
+
+
+    it('should render translated toggle button title', function() {
+
+      // given
+      const result = createGroup({ container, label: 'Group', translate });
+
+      const toggleButton = domQuery('.bio-properties-panel-arrow', result.container);
+
+      // then
+      expect(toggleButton.title).to.eql('Translated: Toggle section');
+    });
+
+
+    it('should render translated data marker title', function() {
+
+      // given
+      const entries = createEntries({
+        isEdited: () => true
+      });
+
+      const result = createGroup({ container, label: 'Group', entries, translate });
+
+      const dataMarker = domQuery('.bio-properties-panel-dot', result.container);
+
+      // then
+      expect(domAttr(dataMarker, 'title')).to.eql('Translated: Section contains edits');
+    });
+
+
+    it('should render translated error marker title', function() {
+
+      // given
+      const entries = createEntries();
+
+      const result = createGroup({
+        container,
+        label: 'Group',
+        entries,
+        errors: { 'entry-1': [ 'error' ] },
+        translate
+      });
+
+      const dataMarker = domQuery('.bio-properties-panel-dot--error', result.container);
+
+      // then
+      expect(domAttr(dataMarker, 'title')).to.eql('Translated: Section contains an error');
+    });
+
+  });
+
+
   describe('a11y', function() {
 
     it('should have no violations', async function() {

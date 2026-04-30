@@ -487,6 +487,76 @@ describe('<List>', function() {
   });
 
 
+  describe('translation', function() {
+
+    const translations = {
+      'Create new list item': 'Translated: Create new list item',
+      'Create': 'Translated: Create',
+      'Delete item': 'Translated: Delete item',
+      'Toggle list item': 'Translated: Toggle list item',
+      'List contains {numOfItems} items': 'Translated: List contains {numOfItems} items'
+    };
+
+    function translate(template, replacements = {}) {
+      const transTemplate = translations[template] || template;
+
+      return transTemplate.replace(/{([^}]+)}/g, function(_, key) {
+        return key in replacements ? replacements[key] : '{' + key + '}';
+      });
+    }
+
+
+    it('should render translated create button title and label', function() {
+
+      // given
+      const { container } = createListEntry({ container: parentContainer, onAdd: noop, translate });
+
+      const addButton = domQuery('.bio-properties-panel-add-entry', container);
+      const addButtonLabel = domQuery('.bio-properties-panel-add-entry-label', container);
+
+      // then
+      expect(addButton.title).to.eql('Translated: Create new list item');
+      expect(addButtonLabel.textContent).to.eql('Translated: Create');
+    });
+
+
+    it('should render translated item count and toggle titles', function() {
+
+      // given
+      const items = [
+        { id: 'foo', label: 'Item 1' },
+        { id: 'bar', label: 'Item 2' }
+      ];
+
+      const { container } = createListEntry({ container: parentContainer, items, translate });
+
+      const badge = domQuery('.bio-properties-panel-list-badge', container);
+      const toggleButton = domQuery('.bio-properties-panel-arrow', container);
+
+      // then
+      expect(badge.title).to.eql('Translated: List contains 2 items');
+      expect(toggleButton.title).to.eql('Translated: Toggle list item');
+    });
+
+
+    it('should render translated remove button title', function() {
+
+      // given
+      const items = [
+        { id: 'foo', label: 'Item 1' }
+      ];
+
+      const { container } = createListEntry({ container: parentContainer, items, onRemove: noop, translate });
+
+      const removeButton = domQuery('.bio-properties-panel-remove-list-entry', container);
+
+      // then
+      expect(removeButton.title).to.eql('Translated: Delete item');
+    });
+
+  });
+
+
   describe('a11y', function() {
 
     it('should have no violations', async function() {

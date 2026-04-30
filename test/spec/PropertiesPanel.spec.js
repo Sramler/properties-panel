@@ -120,6 +120,29 @@ describe('<PropertiesPanel>', function() {
   });
 
 
+  it('should pass translate to groups', function() {
+
+    // given
+    const translate = str => `Translated: ${str}`;
+
+    const groups = [
+      {
+        id: 'group-1',
+        label: 'Group 1',
+        entries: []
+      }
+    ];
+
+    // when
+    const result = createPropertiesPanel({ container, element: noopElement, groups, translate });
+
+    const toggleButton = domQuery('.bio-properties-panel-arrow', result.container);
+
+    // then
+    expect(toggleButton.title).to.eql('Translated: Toggle section');
+  });
+
+
   describe('groups', function() {
 
     it('should render groups', function() {
@@ -556,7 +579,8 @@ function createPropertiesPanel(options = {}, renderFn = render) {
     descriptionConfig,
     descriptionLoaded = noop,
     tooltipConfig,
-    tooltipLoaded = noop
+    tooltipLoaded = noop,
+    translate
   } = options;
 
   return renderFn(
@@ -571,6 +595,7 @@ function createPropertiesPanel(options = {}, renderFn = render) {
       descriptionLoaded={ descriptionLoaded }
       tooltipConfig={ tooltipConfig }
       tooltipLoaded={ tooltipLoaded }
+      translate={ translate }
     />,
     {
       container
