@@ -1,13 +1,16 @@
 import { render } from 'preact';
-import { useReducer, useCallback } from 'preact/hooks';
+import { useReducer, useCallback, useState } from 'preact/hooks';
 
 import TestContainer from 'mocha-test-container-support';
 
 import {
-  insertCoreStyles
+  insertCoreStyles,
+  insertCSS
 } from 'test/TestHelper';
 
 import PropertiesPanel from 'src/PropertiesPanel';
+
+import Header from 'src/components/Header';
 
 import ListGroup from 'src/components/ListGroup';
 
@@ -27,12 +30,62 @@ import {
   ToggleSwitchEntry,
   isToggleSwitchEntryEdited,
   FeelEntry,
+  FeelTemplatingEntry,
   isFeelEntryEdited
 } from 'src/components/entries';
 
 import EventBus from 'diagram-js/lib/core/EventBus';
 
+import { FeelLanguageContext } from 'src/context';
+
+import { Popup } from 'src/features/popup/Popup';
+import { PopupRenderer } from 'src/features/popup/PopupRenderer';
+
 insertCoreStyles();
+
+insertCSS('example.css', `
+  body:has(.bio-properties-panel-example) {
+    box-sizing: border-box;
+    height: calc(100vh - 16px);
+    margin: 8px;
+  }
+
+  .test-container:has(.bio-properties-panel-example) {
+    box-sizing: border-box;
+    height: 100% !important;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .test-content-container:has(.bio-properties-panel-example) {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .bio-properties-panel-example {
+    display: flex;
+    flex-direction: column;
+    width: 350px;
+    height: 100%;
+    margin-left: auto;
+    border-left: solid 2px #CCC;
+  }
+
+  .bio-properties-panel-example__panel {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .bio-properties-panel-example__panel > .bio-properties-panel {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+`);
 
 const singleStart = window.__env__?.SINGLE_START;
 
@@ -42,8 +95,7 @@ describe('Example', function() {
 
   beforeEach(function() {
     container = document.createElement('div');
-    container.style.width = '350px';
-    container.style.marginLeft = 'auto';
+    container.classList.add('bio-properties-panel-example');
 
     TestContainer.get(this).appendChild(container);
   });
@@ -70,10 +122,11 @@ const element = {
   implementation: 'java',
   className: 'com.example.MyDelegate',
   documentation: '',
+  templateLabel: 'Hello {{name}}, welcome!',
   exampleData: '{\n  "orderId": "12345",\n  "customer": {\n    "name": "Jane Doe",\n    "email": "jane@example.com"\n  },\n  "items": [\n    { "id": 1, "price": 29.99 },\n    { "id": 2, "price": 49.99 }\n  ]\n}',
   retryCount: 3,
   async: false,
-  expression: '=myVariable + 10',
+  expression: '=fromAi(myVariable)',
   conditionExpression: '',
   inputParameters: [
     { id: 'input-1', name: 'customerId', value: '=customer.id' },
@@ -88,8 +141,29 @@ const eventBus = new EventBus();
 const layoutConfig = {};
 const noop = () => {};
 
+/**
+ * Collect the ids of all entries across groups (including nested list items).
+ */
+function collectEntryIds(groups) {
+  const ids = [];
+
+  groups.forEach(group => {
+    (group.entries || []).forEach(entry => ids.push(entry.id));
+    (group.items || []).forEach(item => {
+      (item.entries || []).forEach(entry => ids.push(entry.id));
+    });
+  });
+
+  return ids;
+}
+
+new Popup(eventBus, {});
+new PopupRenderer(eventBus);
+
 function ExampleApp() {
   const [ , forceUpdate ] = useReducer(x => x + 1, 0);
+
+  const [ showErrors, setShowErrors ] = useState(false);
 
   const updateElement = useCallback((key, value) => {
     element[key] = value;
@@ -122,6 +196,20 @@ function ExampleApp() {
       ]
     },
     {
+      id: 'templating',
+      label: 'Templating',
+      entries: [
+        {
+          id: 'templateLabel',
+          component: FeelTemplatingComponent,
+          isEdited: isFeelEntryEdited,
+          label: 'Template Label',
+          updateElement,
+          element
+        }
+      ]
+    },
+    {
       id: 'feel-expressions',
       label: 'FEEL Expressions',
       entries: [
@@ -130,7 +218,7 @@ function ExampleApp() {
           component: FeelEntryComponent,
           isEdited: isFeelEntryEdited,
           label: 'Expression',
-          description: 'A FEEL expression to evaluate.',
+          description: 'A FEEL expression to evaluate. `fromAi` requires Camunda 8.8+.',
           feel: 'required',
           updateElement,
           element
@@ -212,11 +300,13 @@ function ExampleApp() {
         entries: [
           {
             id: `${param.id}-name`,
-            component: createParameterNameEntry(param),
+            component: ParameterNameEntry,
+            param
           },
           {
             id: `${param.id}-value`,
-            component: createParameterValueEntry(param),
+            component: ParameterValueEntry,
+            param
           }
         ]
       }))
@@ -247,16 +337,50 @@ function ExampleApp() {
     }
   ];
 
+  const toggleErrors = event => {
+    const active = event.target.checked;
+
+    setShowErrors(active);
+
+    const errors = active ? collectEntryIds(groups).reduce((acc, id) => {
+      acc[id] = 'This field is invalid.';
+
+      return acc;
+    }, {}) : {};
+
+    eventBus.fire('propertiesPanel.setErrors', { errors });
+  };
+
   return (
-    <PropertiesPanel
-      element={ element }
-      headerProvider={ ExampleHeaderProvider }
-      placeholderProvider={ ExamplePlaceholderProvider }
-      groups={ groups }
-      eventBus={ eventBus }
-      layoutConfig={ layoutConfig }
-      layoutChanged={ noop }
-    />
+    <div class="bio-properties-panel" style="display: flex; flex-direction: column; height: 100%;">
+      <div style="padding: 6px 8px; border-bottom: 1px solid #ccc;">
+        <label style="font-size: 12px; display: flex; align-items: center; gap: 6px;">
+          <input type="checkbox" checked={ showErrors } onChange={ toggleErrors } />
+          Show errors on all controls
+        </label>
+      </div>
+      <div style="border: 2px dashed #888; margin: 4px;">
+        <div style="font-size: 11px; color: #555; padding: 4px 8px; background: #f5f5f5;">
+          standalone &lt;Header&gt;
+        </div>
+        <Header element={ element } headerProvider={ ExampleHeaderProvider } />
+      </div>
+      <div class="bio-properties-panel-example__panel" style="border: 2px dashed #0a7; margin: 4px; flex: 1; min-height: 0;">
+        <div style="font-size: 11px; color: #555; padding: 4px 8px; background: #f5f5f5;">
+          &lt;PropertiesPanel&gt; without built-in header
+        </div>
+        <FeelLanguageContext.Provider value={ { engines: { camunda: '8.6' } } }>
+          <PropertiesPanel
+            element={ element }
+            placeholderProvider={ ExamplePlaceholderProvider }
+            groups={ groups }
+            eventBus={ eventBus }
+            layoutConfig={ layoutConfig }
+            layoutChanged={ noop }
+          />
+        </FeelLanguageContext.Provider>
+      </div>
+    </div>
   );
 }
 
@@ -381,40 +505,54 @@ function JsonEditorComponent(props) {
   });
 }
 
-function createParameterNameEntry(param) {
-  return function ParameterNameEntry(props) {
-    const { element } = props;
+function FeelTemplatingComponent(props) {
+  const { id, element, label, updateElement } = props;
 
-    return TextFieldEntry({
-      id: `${param.id}-name`,
-      element,
-      label: 'Name',
-      debounce: fn => fn,
-      getValue: () => param.name,
-      setValue: (val) => { param.name = val; }
-    });
-  };
+  return FeelTemplatingEntry({
+    id,
+    element,
+    label,
+    singleLine: true,
+    debounce: fn => fn,
+    getValue: () => element[id] ?? '',
+    setValue: (val) => updateElement(id, val),
+    variables: [
+      { name: 'name', info: 'User name' },
+      { name: 'orderId', info: 'Order identifier' }
+    ]
+  });
 }
 
-function createParameterValueEntry(param) {
-  return function ParameterValueEntry(props) {
-    const { element } = props;
+function ParameterNameEntry(props) {
+  const { element, param } = props;
 
-    return FeelEntry({
-      id: `${param.id}-value`,
-      element,
-      label: 'Value',
-      feel: 'optional',
-      debounce: fn => fn,
-      getValue: () => param.value,
-      setValue: (val) => { param.value = val; },
-      variables: [
-        { name: 'customer', info: 'Customer context object' },
-        { name: 'order', info: 'Current order data' },
-        { name: 'response', info: 'Response from service call' }
-      ]
-    });
-  };
+  return TextFieldEntry({
+    id: `${param.id}-name`,
+    element,
+    label: 'Name',
+    debounce: fn => fn,
+    getValue: () => param.name,
+    setValue: (val) => { param.name = val; }
+  });
+}
+
+function ParameterValueEntry(props) {
+  const { element, param } = props;
+
+  return FeelEntry({
+    id: `${param.id}-value`,
+    element,
+    label: 'Value',
+    feel: 'optional',
+    debounce: fn => fn,
+    getValue: () => param.value,
+    setValue: (val) => { param.value = val; },
+    variables: [
+      { name: 'customer', info: 'Customer context object' },
+      { name: 'order', info: 'Current order data' },
+      { name: 'response', info: 'Response from service call' }
+    ]
+  });
 }
 
 function createInputParameter(element, forceUpdate) {
@@ -437,7 +575,11 @@ class ExampleHeaderProvider {
   }
 
   static getElementIcon() {
-    return () => <span>&#9881;</span>;
+    return ({ width, height }) => (
+      <span style={ `font-size: ${ width || 32 }px; line-height: ${ height || 32 }px;` }>
+        &#9881;
+      </span>
+    );
   }
 
   static getTypeLabel(element) {

@@ -6,9 +6,108 @@ All notable changes to [`@bpmn-io/properties-panel`](https://github.com/bpmn-io/
 
 ___Note:__ Yet to be released changes appear here._
 
+## 3.52.0
+
+* `FEAT`: add `--warning-badge-*` and `--error-badge-*` theming tokens ([#547](https://github.com/bpmn-io/properties-panel/pull/547))
+* `FIX`: use accessible foreground color for warning list badge ([#547](https://github.com/bpmn-io/properties-panel/pull/547))
+
+## 3.51.2
+
+* `FIX`: force linting after engines change ([bpmn-io/feel-editor#114](https://github.com/bpmn-io/feel-editor/pull/114))
+* `DEPS`: update to `@bpmn-io/feel-editor@2.7.1`
+
+## 3.51.1
+
+* `FIX`: correct checkbox alignment ([#545](https://github.com/bpmn-io/properties-panel/pull/545))
+* `FIX`: unify line height across `warning`, `error` and `description` attachments ([#545](https://github.com/bpmn-io/properties-panel/pull/545))
+* `FIX`: increase description and label offset to accommodate for focus ring ([#545](https://github.com/bpmn-io/properties-panel/pull/545))
+
+## 3.51.0
+
+* `FEAT`: add semantic warning tokens and `.has-warning` entry modifier ([#544](https://github.com/bpmn-io/properties-panel/pull/544))
+
+## 3.50.0
+
+* `FEAT`: use CSS for textarea auto-resize ([#540](https://github.com/bpmn-io/properties-panel/pull/540))
+* `FIX`: react to `engines` change of FEEL editor ([#543](https://github.com/bpmn-io/properties-panel/issues/543))
+
+## 3.49.2
+
+* `FIX`: only show text popup scrollbar when content overflows ([#542](https://github.com/bpmn-io/properties-panel/issues/542))
+
+## 3.49.1
+
+* `FIX`: resolve sticky observer scroll container relative to observed element ([#539](https://github.com/bpmn-io/properties-panel/pull/539))
+* `FIX`: correct sticky headers not working when multiple properties panels are mounted ([#539](https://github.com/bpmn-io/properties-panel/pull/539))
+
+## 3.49.0
+
+* `FEAT`: add themable focus ring to inputs/controls ([#535](https://github.com/bpmn-io/properties-panel/pull/535))
+* `FEAT`: pass engine versions to editor for FEEL compatibility linting ([#533](https://github.com/bpmn-io/properties-panel/pull/533))
+* `FEAT`: unify single line input height ([#537](https://github.com/bpmn-io/properties-panel/pull/537))
+* `FIX`: do not show vertical resizer for auto resizing `Text` fields ([#537](https://github.com/bpmn-io/properties-panel/pull/537))
+* `FIX`: center popup button vertically ([#537](https://github.com/bpmn-io/properties-panel/pull/537))
+* `FIX`: show input active state on actual focus only ([#538](https://github.com/bpmn-io/properties-panel/pull/538))
+* `FIX`: restore FEEL syntax highlighting with `@bpmn-io/cm-theme@0.2.1+` ([bpmn-io/feelers#117](https://github.com/bpmn-io/feelers/pull/117))
+* `DEPS`: update to `@bpmn-io/feel-editor@2.7.0`
+* `DEPS`: update to `@bpmn-io/feelers-editor@1.1.1`
+* `DEPS`: update to `min-dash@5.1.0`
+
+## 3.48.0
+
+* `FEAT`: enable popup editor for text areas ([#523](https://github.com/bpmn-io/properties-panel/pull/523))
+* `FEAT`: allow registering custom popup providers ([#523](https://github.com/bpmn-io/properties-panel/pull/523))
+* `FEAT`: allow overriding popup providers via priority ([#523](https://github.com/bpmn-io/properties-panel/pull/523))
+* `FEAT`: resize `TextArea` on any interaction ([#529](https://github.com/bpmn-io/properties-panel/pull/529))
+* `FIX`: support snippet placeholder navigation in FEEL popup ([#524](https://github.com/bpmn-io/properties-panel/pull/524))
+* `FIX`: respect popup size constants ([#523](https://github.com/bpmn-io/properties-panel/pull/523))
+* `FIX`: respect field height when showing a placeholder ([#523](https://github.com/bpmn-io/properties-panel/pull/523))
+* `FIX`: scope text popup editor id to avoid duplicate DOM ids ([#523](https://github.com/bpmn-io/properties-panel/pull/523))
+* `FIX`: compare popup input against live value ([#530](https://github.com/bpmn-io/properties-panel/pull/530))
+
+## 3.47.0
+
+* `FEAT`: enhance FEEL syntax highlighting ([bpmn-io/feel-editor#100](https://github.com/bpmn-io/feel-editor/pull/100))
+* `FIX`: correct snippet completions in path segment ([bpmn-io/feel-editor#105](https://github.com/bpmn-io/feel-editor/pull/105))
+* `FIX`: correct snippet completions from prefix ([bpmn-io/feel-editor#105](https://github.com/bpmn-io/feel-editor/pull/105))
+* `DEPS`: update to `@bpmn-io/feel-editor@2.6.0`
+
+## 3.46.0
+
+* `DEPS`: drop `@carbon/icons` dependency ([#518](https://github.com/bpmn-io/properties-panel/pull/518))
+
+## 3.45.0
+
+* `FEAT`: add missing `translate` calls ([#505](https://github.com/bpmn-io/properties-panel/pull/505), [#504](https://github.com/bpmn-io/properties-panel/pull/504))
+* `FIX`: correct paste in template editor overriding current contents ([#503](https://github.com/bpmn-io/properties-panel/pull/503))
+* `CHORE`: replace `feelers` with `@bpmn-io/feelers-editor` dependency ([#516](https://github.com/bpmn-io/properties-panel/pull/516))
+
+## 3.44.1
+
+* `FIX`: support translation of list component ([#504](https://github.com/bpmn-io/properties-panel/pull/504))
+* `FIX`: use semantic color name for tooltip underline ([#500](https://github.com/bpmn-io/properties-panel/pull/500))
+
+## 3.44.0
+
+* `FEAT`: de-emphasize tooltiped element underlines ([#499](https://github.com/bpmn-io/properties-panel/pull/499))
+
+## 3.43.0
+
+* `FEAT`: style `<code>` as monospace, following theme ([#496](https://github.com/bpmn-io/properties-panel/pull/496))
+* `FIX`: allow to navigate to tooltip contents inside of groups ([#493](https://github.com/bpmn-io/properties-panel/issues/493))
+* `DEPS`: update to `min-dom@5.3.0`
+
+## 3.42.0
+
+* `FEAT`: do not render `<Header>` if no `headerProvider` is provided ([#491](https://github.com/bpmn-io/properties-panel/pull/491))
+
+## 3.41.3
+
+* `FIX`: add support of external validator for `JsonEditorEntry` ([#489](https://github.com/bpmn-io/properties-panel/pull/489))
+
 ## 3.41.2
 
-* `FIX`:fix JSON editor entry `isEdited` check from a properties panel group header ([#488](https://github.com/bpmn-io/properties-panel/pull/488))
+* `FIX`: fix JSON editor entry `isEdited` check from a properties panel group header ([#488](https://github.com/bpmn-io/properties-panel/pull/488))
 
 ## 3.41.1
 
@@ -16,7 +115,7 @@ ___Note:__ Yet to be released changes appear here._
 
 ## 3.41.0
 
-`FEAT`: add `JsonEditor` component ([#485](https://github.com/bpmn-io/properties-panel/pull/485))
+* `FEAT`: add `JsonEditor` component ([#485](https://github.com/bpmn-io/properties-panel/pull/485))
 
 ## 3.40.6
 

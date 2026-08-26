@@ -29,6 +29,8 @@ import FeelIcon from './FeelIcon';
 import { EventContext, FeelLanguageContext } from '../../../context';
 import { isCmdWithChar } from '../../util/keyboardUtils';
 
+import translateFallback from '../../util/translateFallback';
+
 import { ToggleSwitch } from '../ToggleSwitch';
 
 import { NumberField } from '../NumberField';
@@ -61,6 +63,7 @@ const noop = () => {};
  * @param {Array} props.variables
  * @param {string} [props.placeholder]
  * @param {string | import('preact').Component} props.tooltip
+ * @param {Function} props.translate
  */
 function FeelTextfield(props) {
   const {
@@ -80,7 +83,8 @@ function FeelTextfield(props) {
     singleLine,
     tooltipContainer,
     OptionalComponent = OptionalFeelInput,
-    tooltip
+    tooltip,
+    translate
   } = props;
 
   const [ localValue, setLocalValue ] = useState(getInitialFeelLocalValue(feel, value));
@@ -198,7 +202,7 @@ function FeelTextfield(props) {
     const syntaxError = lint.some(report => report.type === 'Syntax Error');
 
     if (syntaxError) {
-      onError('Unparsable FEEL expression.');
+      onError(translate('Unparsable FEEL expression.'));
     } else {
       onError(undefined);
     }
@@ -279,9 +283,15 @@ function FeelTextfield(props) {
         return;
       }
 
-      const input = event.target;
-      const isFieldEmpty = !input.value;
-      const isAllSelected = input.selectionStart === 0 && input.selectionEnd === input.value.length;
+      const target = event.target;
+
+      // Skip for non-input/textArea elements (e.g. CodeMirror contenteditable)
+      if (!(target instanceof HTMLInputElement) && !(target instanceof HTMLTextAreaElement)) {
+        return;
+      }
+
+      const isFieldEmpty = !target.value;
+      const isAllSelected = target.selectionStart === 0 && target.selectionEnd === target.value.length;
 
       if (isFieldEmpty || isAllSelected) {
         const textData = event.clipboardData.getData('text');
@@ -320,7 +330,9 @@ function FeelTextfield(props) {
           label={ label }
           feel={ feel }
           onClick={ handleFeelToggle }
-          active={ feelActive }></FeelIcon>
+          active={ feelActive }
+          translate={ translate }
+        />
       </label>
 
       <div class="bio-properties-panel-feel-container" ref={ containerRef }>
@@ -350,6 +362,7 @@ function FeelTextfield(props) {
             feelLanguageContext={ feelLanguageContext }
             ref={ editorRef }
             tooltipContainer={ tooltipContainer }
+            translate={ translate }
           /> :
           <OptionalComponent
             { ...props }
@@ -638,7 +651,8 @@ export default function FeelEntry(props) {
     onFocus,
     onBlur,
     placeholder,
-    tooltip
+    tooltip,
+    translate = translateFallback
   } = props;
 
   const [ validationError, setValidationError ] = useState(null);
@@ -656,18 +670,18 @@ export default function FeelEntry(props) {
 
   const onInput = useStaticCallback((newValue) => {
     const value = getValue(element);
-    let newValidationError = null;
 
-    if (isFunction(validate)) {
-      newValidationError = validate(newValue) || null;
-    }
-
-    // don't create multiple commandStack entries for the same value
+    // don't create multiple commandStack entries and do validation for the same value
     if (newValue !== value) {
-      setValue(newValue, newValidationError);
-    }
+      let newValidationError = null;
 
-    setValidationError(newValidationError);
+      if (isFunction(validate)) {
+        newValidationError = validate(newValue) || null;
+      }
+
+      setValue(newValue, newValidationError);
+      setValidationError(newValidationError);
+    }
   });
 
   const onError = useCallback(err => {
@@ -703,6 +717,7 @@ export default function FeelEntry(props) {
         hostLanguage={ hostLanguage }
         singleLine={ singleLine }
         show={ show }
+        translate={ translate }
         value={ value }
         variables={ variables }
         tooltipContainer={ tooltipContainer }

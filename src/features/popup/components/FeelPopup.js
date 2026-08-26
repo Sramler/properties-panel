@@ -25,7 +25,7 @@ import { Popup } from './Popup';
  */
 
 export const FEEL_POPUP_WIDTH = 700;
-export const FEEL_POPUP_HEIGHT = 250;
+export const FEEL_POPUP_HEIGHT = 400;
 
 /**
  * FEEL expression editor popup component
@@ -94,6 +94,7 @@ export function FeelPopup(props) {
       returnFocus={ false }
       closeOnEscape={ false }
       delayInitialFocus={ false }
+      allowFocusMove={ (event) => !isSnippetNavigation(event) }
       onPostDeactivate={ handleSetReturnFocus }
       height={ FEEL_POPUP_HEIGHT }
       width={ FEEL_POPUP_WIDTH }
@@ -133,7 +134,6 @@ export function FeelPopup(props) {
           {type === 'feel' && (
             <FeelEditor
               enableGutters={ true }
-              id={ prefixId(entryId) }
               name={ entryId }
               onInput={ onInput }
               value={ value }
@@ -146,7 +146,6 @@ export function FeelPopup(props) {
 
           {type === 'feelers' && (
             <TemplatingEditor
-              id={ prefixId(entryId) }
               contentAttributes={ { 'aria-label': title } }
               enableGutters={ true }
               hostLanguage={ hostLanguage }
@@ -164,11 +163,13 @@ export function FeelPopup(props) {
   );
 }
 
-function prefixId(id) {
-  return `bio-properties-panel-${id}`;
-}
-
 function autoCompletionOpen(element) {
   const editor = element.closest('.cm-editor');
   return editor ? editor.querySelector('.cm-tooltip-autocomplete') : null;
+}
+
+// while a snippet is active, Tab navigates its placeholders inside the editor
+function isSnippetNavigation(event) {
+  const editor = event.target.closest('.cm-editor');
+  return !!(editor && editor.querySelector('.cm-snippetField'));
 }

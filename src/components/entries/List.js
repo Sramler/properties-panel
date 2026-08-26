@@ -16,6 +16,8 @@ import {
   useStickyIntersectionObserver
 } from '../../hooks';
 
+import translateFallback from '../util/translateFallback';
+
 import classnames from 'classnames';
 
 import {
@@ -23,8 +25,6 @@ import {
   CreateIcon,
   DeleteIcon
 } from '../icons';
-
-import translateFallback from '../util/translateFallback';
 
 { /* Required to break up imports, see https://github.com/babel/babel/issues/15156 */ }
 
@@ -37,11 +37,12 @@ import translateFallback from '../util/translateFallback';
  * @param {*} props.element
  * @param {Function} props.onAdd
  * @param {import('preact').Component} props.component
- * @param {string} [props.label='<empty>']
+ * @param {string|import('preact').ComponentChildren} [props.label='<empty>']
  * @param {Function} [props.onRemove]
  * @param {Item[]} [props.items]
  * @param {boolean} [props.open]
  * @param {string|boolean} [props.autoFocusEntry] either a custom selector string or true to focus the first input
+ * @param {Function} [props.translate]
  * @returns
  */
 export default function List(props) {
@@ -183,7 +184,7 @@ function ItemsList(props) {
     newItems,
     onRemove,
     open,
-    translate = translateFallback,
+    translate,
     ...restProps
   } = props;
 

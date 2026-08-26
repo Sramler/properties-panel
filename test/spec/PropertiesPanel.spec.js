@@ -22,6 +22,8 @@ import {
 import PropertiesPanel from 'src/PropertiesPanel';
 
 import ListGroup from 'src/components/ListGroup';
+import List from 'src/components/entries/List';
+import Collapsible from 'src/components/entries/Collapsible';
 
 import {
   HeaderProvider,
@@ -140,6 +142,90 @@ describe('<PropertiesPanel>', function() {
 
     // then
     expect(toggleButton.title).to.eql('Translated: Toggle section');
+  });
+
+
+  it('should translate entries through groups, lists and collapsibles', function() {
+
+    // given
+    const translate = str => `Translated: ${str}`;
+
+    function NestedEntry({ translate }) {
+      return <button class="nested-translation">{ translate('Nested entry') }</button>;
+    }
+
+    function NestedItem(props) {
+      return (
+        <Collapsible
+          { ...props }
+          label=""
+          open={ true }
+          entries={ [ { id: 'nested-entry', component: NestedEntry } ] } />
+      );
+    }
+
+    function NestedList(props) {
+      return (
+        <List
+          { ...props }
+          open={ true }
+          items={ [ { id: 'item-1' } ] }
+          onRemove={ noop }
+          component={ NestedItem } />
+      );
+    }
+
+    // when
+    const result = createPropertiesPanel({
+      container,
+      element: noopElement,
+      translate,
+      groups: [ {
+        id: 'nested-group',
+        label: 'Nested group',
+        shouldOpen: true,
+        entries: [ { id: 'nested-list', component: NestedList } ]
+      } ]
+    });
+
+    // then
+    expect(domQuery('.nested-translation', result.container).textContent)
+      .to.eql('Translated: Nested entry');
+    expect(domQuery('.bio-properties-panel-collapsible-entry-header-title', result.container).textContent)
+      .to.eql('Translated: <empty>');
+    expect(domQuery('.bio-properties-panel-remove-list-entry', result.container).title)
+      .to.eql('Translated: Delete item');
+  });
+
+
+  it('should not render header - no header provider', function() {
+
+    // when
+    const result = createPropertiesPanel({
+      container,
+      element: noopElement,
+      headerProvider: null
+    });
+
+    // then
+    expect(domQuery('.bio-properties-panel-header', result.container)).to.not.exist;
+    expect(domQuery('.bio-properties-panel-scroll-container', result.container)).to.exist;
+  });
+
+
+  it('should not render header - header provider omitted', function() {
+
+    // when
+    const result = render(
+      <PropertiesPanel
+        element={ noopElement }
+        groups={ [] } />,
+      { container }
+    );
+
+    // then
+    expect(domQuery('.bio-properties-panel-header', result.container)).to.not.exist;
+    expect(domQuery('.bio-properties-panel-scroll-container', result.container)).to.exist;
   });
 
 

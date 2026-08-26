@@ -2,8 +2,9 @@ import Description from './Description';
 
 import {
   useCallback,
+  useContext,
   useEffect,
-  useLayoutEffect,
+  useRef,
   useState
 } from 'preact/hooks';
 
@@ -11,7 +12,6 @@ import classnames from 'classnames';
 
 import {
   useDebounce,
-  useElementVisible,
   useError,
   useShowEntryEvent,
   useStaticCallback
@@ -19,22 +19,18 @@ import {
 
 import { isFunction } from 'min-dash';
 import Tooltip from './Tooltip';
+import { OpenPopupButton } from '../OpenPopupButton';
+import { EventContext } from '../../context';
 import { isCmdWithChar } from '../util/keyboardUtils';
+import translateFallback from '../util/translateFallback';
 
 { /* Required to break up imports, see https://github.com/babel/babel/issues/15156 */ }
-
-function resizeToContents(element) {
-  element.style.height = 'auto';
-
-  // a 2px pixel offset is required to prevent scrollbar from
-  // appearing on OS with a full length scroll bar (Windows/Linux)
-  element.style.height = `${ element.scrollHeight + 2 }px`;
-}
 
 function TextArea(props) {
 
   const {
     id,
+    element,
     label,
     debounce,
     onInput: commitValue,
@@ -47,19 +43,28 @@ function TextArea(props) {
     autoResize = true,
     placeholder,
     rows = autoResize ? 1 : 2,
-    tooltip
+    tooltip,
+    translate = translateFallback
   } = props;
 
   const [ localValue, setLocalValue ] = useState(value);
 
   const ref = useShowEntryEvent(id);
+  const containerRef = useRef();
+
+  // keep a live reference to the current value so callbacks captured by the
+  // popup (frozen at open time) can compare against the latest value
+  const localValueRef = useRef(localValue);
+  localValueRef.current = localValue;
+
+  const { eventBus } = useContext(EventContext);
+
+  const [ isPopupOpen, setIsPopupOpen ] = useState(false);
 
   const onInput = useCallback(newValue => {
     const newModelValue = newValue === '' ? undefined : newValue;
     commitValue(newModelValue);
   }, [ commitValue ]);
-
-  const visible = useElementVisible(ref.current);
 
   /**
    * @type { import('min-dash').DebouncedFunction }
@@ -67,8 +72,6 @@ function TextArea(props) {
   const handleInput = useDebounce(onInput, debounce);
 
   const handleLocalInput = e => {
-    autoResize && resizeToContents(e.target);
-
     if (e.target.value === localValue) {
       return;
     }
@@ -122,13 +125,40 @@ function TextArea(props) {
     }
   };
 
-  useLayoutEffect(() => {
-    autoResize && resizeToContents(ref.current);
-  }, []);
+  const handlePopupInput = newValue => {
+    if (newValue === localValueRef.current) {
+      return;
+    }
 
-  useLayoutEffect(() => {
-    visible && autoResize && resizeToContents(ref.current);
-  }, [ visible ]);
+    setLocalValue(newValue);
+    handleInput(newValue);
+  };
+
+  const handleOpenPopup = () => {
+    const isOpen = eventBus.fire('propertiesPanel.openPopup', {
+      element,
+      entryId: id,
+      label,
+      onInput: handlePopupInput,
+      sourceElement: ref.current,
+      value: localValue
+    });
+
+    if (isOpen) {
+      eventBus.once('propertiesPanelPopup.close', () => {
+        handleInput.flush?.();
+        setIsPopupOpen(false);
+      });
+    }
+
+    setIsPopupOpen(isOpen === true);
+  };
+
+  useEffect(() => {
+    return () => {
+      eventBus && eventBus.fire('propertiesPanel.closePopup');
+    };
+  }, []);
 
   useEffect(() => {
     if (value === localValue) {
@@ -141,31 +171,52 @@ function TextArea(props) {
   return (
     <div class="bio-properties-panel-textarea">
       <label for={ prefixId(id) } class="bio-properties-panel-label">
-        <Tooltip value={ tooltip } forId={ id } element={ props.element }>
+        <Tooltip value={ tooltip } forId={ id } element={ element }>
           { label }
         </Tooltip>
       </label>
-      <textarea
-        ref={ ref }
-        id={ prefixId(id) }
-        name={ id }
-        spellCheck="false"
+      <div
         class={ classnames(
-          'bio-properties-panel-input',
-          monospace ? 'bio-properties-panel-input-monospace' : '',
-          autoResize ? 'auto-resize' : '')
+          'bio-properties-panel-textarea-container',
+          isPopupOpen ? 'popupOpen' : null)
         }
-        onInput={ handleLocalInput }
-        onFocus={ onFocus }
-        onKeyDown={ handleOnKeyDown }
-        onBlur={ handleOnBlur }
-        onPaste={ handleOnPaste }
-        placeholder={ placeholder }
-        rows={ rows }
-        value={ localValue }
-        disabled={ disabled }
-        data-gramm="false"
-      />
+        ref={ containerRef }
+      >
+        {
+          isPopupOpen &&
+            <div class="bio-properties-panel-textarea__open-popup-placeholder">
+              { translate('Opened in editor') }
+            </div>
+        }
+        <textarea
+          ref={ ref }
+          id={ prefixId(id) }
+          name={ id }
+          spellCheck="false"
+          class={ classnames(
+            'bio-properties-panel-input',
+            monospace ? 'bio-properties-panel-input-monospace' : '',
+            autoResize ? 'auto-resize' : '')
+          }
+          onInput={ handleLocalInput }
+          onFocus={ onFocus }
+          onKeyDown={ handleOnKeyDown }
+          onBlur={ handleOnBlur }
+          onPaste={ handleOnPaste }
+          placeholder={ placeholder }
+          rows={ rows }
+          value={ localValue }
+          disabled={ disabled }
+          data-gramm="false"
+        />
+        {
+          eventBus && !disabled &&
+            <OpenPopupButton
+              onClick={ handleOpenPopup }
+              translate={ translate }
+            />
+        }
+      </div>
     </div>
   );
 }
@@ -186,6 +237,7 @@ function TextArea(props) {
  * @param {boolean} props.monospace
  * @param {Function} [props.validate]
  * @param {boolean} [props.disabled]
+ * @param {Function} [props.translate]
  */
 export default function TextAreaEntry(props) {
   const {
@@ -205,7 +257,8 @@ export default function TextAreaEntry(props) {
     onPaste,
     placeholder,
     autoResize,
-    tooltip
+    tooltip,
+    translate
   } = props;
 
   const globalError = useError(id);
@@ -223,17 +276,17 @@ export default function TextAreaEntry(props) {
 
   const onInput = useStaticCallback((newValue) => {
     const value = getValue(element);
-    let newValidationError = null;
-
-    if (isFunction(validate)) {
-      newValidationError = validate(newValue) || null;
-    }
 
     if (newValue !== value) {
-      setValue(newValue, newValidationError);
-    }
+      let newValidationError = null;
 
-    setLocalError(newValidationError);
+      if (isFunction(validate)) {
+        newValidationError = validate(newValue) || null;
+      }
+
+      setValue(newValue, newValidationError);
+      setLocalError(newValidationError);
+    }
   });
 
 
@@ -262,6 +315,7 @@ export default function TextAreaEntry(props) {
         placeholder={ placeholder }
         autoResize={ autoResize }
         tooltip={ tooltip }
+        translate={ translate }
         element={ element } />
       { error && <div class="bio-properties-panel-error">{ error }</div> }
       <Description forId={ id } element={ element } value={ description } />

@@ -27,7 +27,8 @@ import EventBus from 'diagram-js/lib/core/EventBus';
 import {
   changeInput,
   expectNoViolations,
-  insertCoreStyles
+  insertCoreStyles,
+  insertCSS
 } from 'test/TestHelper';
 
 import {
@@ -336,26 +337,30 @@ describe('<TextArea>', function() {
   });
 
 
-  it('should not call setValue if the value is same', async function() {
+  it('should not call setValue or validate if the value is same', async function() {
 
     // given
     const setValueSpy = sinonSpy();
+    const validateSpy = sinonSpy();
 
     const result = createTextArea({
       container,
       getValue: () => 'a value',
-      setValue: setValueSpy
+      setValue: setValueSpy,
+      validate: validateSpy
     });
 
     const input = domQuery('.bio-properties-panel-input', result.container);
 
     // when
+    validateSpy.resetHistory();
     input.focus();
     changeInput(input, 'a value');
     input.blur();
 
     // then
     expect(setValueSpy).to.not.have.been.called;
+    expect(validateSpy).to.not.have.been.called;
 
   });
 
@@ -583,6 +588,248 @@ describe('<TextArea>', function() {
 
       // then
       expect(onShowSpy).to.have.been.called;
+    });
+
+  });
+
+
+  describe('popup', function() {
+
+    it('should render open popup button', function() {
+
+      // when
+      const result = createTextArea({ container });
+
+      // then
+      expect(domQuery('.bio-properties-panel-open-feel-popup', result.container)).to.exist;
+    });
+
+
+    it('should NOT render open popup button when disabled', function() {
+
+      // when
+      const result = createTextArea({ container, disabled: true });
+
+      // then
+      expect(domQuery('.bio-properties-panel-open-feel-popup', result.container)).not.to.exist;
+    });
+
+
+    it('should fire <propertiesPanel.openPopup> on button click', function() {
+
+      // given
+      const eventBus = new EventBus();
+
+      let context;
+
+      eventBus.on('propertiesPanel.openPopup', (event, ctx) => {
+        context = ctx;
+        return true;
+      });
+
+      const result = createTextArea({
+        container,
+        eventBus,
+        id: 'foo',
+        label: 'Foo',
+        getValue: () => 'bar'
+      });
+
+      const button = domQuery('.bio-properties-panel-open-feel-popup', result.container);
+
+      // when
+      fireEvent.click(button);
+
+      // then
+      expect(context).to.include({
+        entryId: 'foo',
+        label: 'Foo',
+        value: 'bar'
+      });
+    });
+
+
+    it('should show placeholder when popup is open', async function() {
+
+      // given
+      const eventBus = new EventBus();
+
+      eventBus.on('propertiesPanel.openPopup', () => true);
+
+      const result = createTextArea({ container, eventBus });
+
+      const button = domQuery('.bio-properties-panel-open-feel-popup', result.container);
+
+      // when
+      await act(() => {
+        fireEvent.click(button);
+      });
+
+      // then
+      const containerNode = domQuery('.bio-properties-panel-textarea-container', result.container);
+
+      expect(domClasses(containerNode).has('popupOpen')).to.be.true;
+      expect(domQuery('.bio-properties-panel-textarea__open-popup-placeholder', result.container)).to.exist;
+    });
+
+
+    it('should respect original textarea height when popup is open', async function() {
+
+      // given
+      const eventBus = new EventBus();
+
+      eventBus.on('propertiesPanel.openPopup', () => true);
+
+      const result = createTextArea({
+        container,
+        eventBus,
+        id: 'textarea',
+        autoResize: true,
+        getValue: () => 'foo\nbar\nbaz\nqux'
+      });
+
+      const input = domQuery('.bio-properties-panel-input', result.container);
+
+      // wait for the textarea to auto resize to its content
+      await waitFor(() => {
+        expect(input.clientHeight).to.be.greaterThan(60);
+      });
+
+      const originalHeight = input.getBoundingClientRect().height;
+
+      const button = domQuery('.bio-properties-panel-open-feel-popup', result.container);
+
+      // when
+      await act(() => {
+        fireEvent.click(button);
+      });
+
+      // then
+      const placeholder = domQuery(
+        '.bio-properties-panel-textarea__open-popup-placeholder',
+        result.container
+      );
+
+      expect(placeholder.getBoundingClientRect().height).to.be.closeTo(originalHeight, 5);
+    });
+
+
+    it('should commit value edited in popup', function() {
+
+      // given
+      const eventBus = new EventBus();
+      const setValueSpy = sinonSpy();
+
+      let popupInput;
+
+      eventBus.on('propertiesPanel.openPopup', (event, ctx) => {
+        popupInput = ctx.onInput;
+        return true;
+      });
+
+      const result = createTextArea({
+        container,
+        eventBus,
+        getValue: () => '',
+        setValue: setValueSpy
+      });
+
+      const button = domQuery('.bio-properties-panel-open-feel-popup', result.container);
+
+      fireEvent.click(button);
+
+      // when
+      popupInput('edited in popup');
+
+      // then
+      expect(setValueSpy).to.have.been.calledWith('edited in popup');
+    });
+
+
+    it('should reflect clearing contents in popup', async function() {
+
+      // given
+      const eventBus = new EventBus();
+      const setValueSpy = sinonSpy();
+
+      let popupInput;
+
+      eventBus.on('propertiesPanel.openPopup', (event, ctx) => {
+        popupInput = ctx.onInput;
+        return true;
+      });
+
+      const result = createTextArea({
+        container,
+        eventBus,
+        id: 'textarea',
+        getValue: () => '',
+        setValue: setValueSpy
+      });
+
+      const button = domQuery('.bio-properties-panel-open-feel-popup', result.container);
+
+      fireEvent.click(button);
+
+      const input = domQuery('.bio-properties-panel-input', result.container);
+
+      // when
+      // type and then clear back to the value present when the popup opened
+      await act(() => popupInput('foo'));
+      await act(() => popupInput(''));
+
+      // then
+      // clearing is reflected, old value is not restored
+      expect(input.value).to.eql('');
+      expect(setValueSpy).to.have.been.calledWith(undefined);
+    });
+
+
+    it('should reset open state on <propertiesPanelPopup.close>', async function() {
+
+      // given
+      const eventBus = new EventBus();
+
+      eventBus.on('propertiesPanel.openPopup', () => true);
+
+      const result = createTextArea({ container, eventBus });
+
+      const button = domQuery('.bio-properties-panel-open-feel-popup', result.container);
+
+      await act(() => {
+        fireEvent.click(button);
+      });
+
+      const containerNode = domQuery('.bio-properties-panel-textarea-container', result.container);
+
+      // assume
+      expect(domClasses(containerNode).has('popupOpen')).to.be.true;
+
+      // when
+      await act(() => {
+        eventBus.fire('propertiesPanelPopup.close');
+      });
+
+      // then
+      expect(domClasses(containerNode).has('popupOpen')).to.be.false;
+    });
+
+
+    it('should fire <propertiesPanel.closePopup> on unmount', function() {
+
+      // given
+      const eventBus = new EventBus();
+      const closeSpy = sinonSpy();
+
+      eventBus.on('propertiesPanel.closePopup', closeSpy);
+
+      const result = createTextArea({ container, eventBus });
+
+      // when
+      result.unmount();
+
+      // then
+      expect(closeSpy).to.have.been.calledOnce;
     });
 
   });
@@ -922,11 +1169,16 @@ describe('<TextArea>', function() {
     it('should NOT resize on single line input when initially was display: none', function() {
 
       // given
-      const parent = domify('<div style="display: none;"></div>');
+      const parent = domify('<div class="test-textarea-boxsizing-scope" style="display: none;"></div>');
       container.appendChild(parent);
 
-      const style = domify('<style>.bio-properties-panel-input { box-sizing: border-box; }</style>');
-      parent.appendChild(style);
+      // scope the box-sizing override to this test's subtree so it does not
+      // leak `border-box` onto `.bio-properties-panel-input` elements in other
+      // specs (which share the same document)
+      insertCSS(
+        'test-textarea-boxsizing.css',
+        '.test-textarea-boxsizing-scope .bio-properties-panel-input { box-sizing: border-box; }'
+      );
 
       const result = createTextArea({
         container: parent,
@@ -975,6 +1227,46 @@ describe('<TextArea>', function() {
       await waitFor(() => {
         expect(visibleHeight).to.be.greaterThan(initialHeight * 2);
       });
+    });
+
+
+    it('should resize on value edited in popup', async function() {
+
+      // given
+      const eventBus = new EventBus();
+
+      let popupInput;
+
+      eventBus.on('propertiesPanel.openPopup', (event, ctx) => {
+        popupInput = ctx.onInput;
+        return true;
+      });
+
+      const result = createTextArea({
+        container,
+        eventBus,
+        id: 'textarea',
+        autoResize: true,
+        getValue: () => 'foo'
+      });
+
+      const input = domQuery('.bio-properties-panel-input', result.container);
+
+      const button = domQuery('.bio-properties-panel-open-feel-popup', result.container);
+
+      await act(() => {
+        fireEvent.click(button);
+      });
+
+      const initialHeight = input.clientHeight;
+
+      // when
+      await act(() => {
+        popupInput('foo\nbar\nbaz\nqux');
+      });
+
+      // then
+      expect(input.clientHeight).to.be.greaterThan(initialHeight);
     });
 
   });

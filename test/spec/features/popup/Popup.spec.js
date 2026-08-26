@@ -11,7 +11,7 @@ import MochaTestContainer from 'mocha-test-container-support';
 
 import { query as domQuery } from 'min-dom';
 
-import FeelPopupModule from '../../../../src/features/feel-popup';
+import FeelPopupModule from '../../../../src/features/popup';
 
 import {
   bootstrapDiagram,
@@ -20,7 +20,7 @@ import {
 } from 'test/TestHelper';
 
 
-describe('FeelPopup', function() {
+describe('Popup', function() {
 
   let container;
 
@@ -338,6 +338,104 @@ describe('FeelPopup', function() {
 
       // then
       expect(feelPopup.isOpen()).to.be.false;
+    }));
+
+  });
+
+
+  describe('providers', function() {
+
+    it('should render a registered custom provider', inject(function(eventBus, feelPopup) {
+
+      // given
+      function CustomPopup(props) {
+        return <div class="custom-popup">{ props.value }</div>;
+      }
+
+      feelPopup.registerProvider('custom', CustomPopup);
+
+      // when
+      act(() => {
+        eventBus.fire('propertiesPanel.openPopup', {
+          entryId: 'foo',
+          type: 'custom',
+          value: 'hello world'
+        });
+      });
+
+      // then
+      const popup = domQuery('.custom-popup', container);
+
+      expect(popup).to.exist;
+      expect(popup.textContent).to.equal('hello world');
+    }));
+
+
+    it('should default to the text popup when no type is given', inject(function(eventBus) {
+
+      // when
+      act(() => {
+        eventBus.fire('propertiesPanel.openPopup', {
+          entryId: 'foo',
+          value: 'plain'
+        });
+      });
+
+      // then
+      expect(domQuery('.bio-properties-panel-text-popup', container)).to.exist;
+    }));
+
+
+    it('should override a built-in provider (default priority beats built-in)', inject(function(eventBus, feelPopup) {
+
+      // given
+      function CustomTextPopup(props) {
+        return <div class="custom-text-popup">{ props.value }</div>;
+      }
+
+      feelPopup.registerProvider('text', CustomTextPopup);
+
+      // when
+      act(() => {
+        eventBus.fire('propertiesPanel.openPopup', {
+          entryId: 'foo',
+          type: 'text',
+          value: 'hello world'
+        });
+      });
+
+      // then
+      expect(domQuery('.custom-text-popup', container)).to.exist;
+      expect(domQuery('.bio-properties-panel-text-popup', container)).not.to.exist;
+    }));
+
+
+    it('should respect provider priority', inject(function(eventBus, feelPopup) {
+
+      // given
+      function LowPopup() {
+        return <div class="low-popup" />;
+      }
+
+      function HighPopup() {
+        return <div class="high-popup" />;
+      }
+
+      feelPopup.registerProvider('text', 900, LowPopup);
+      feelPopup.registerProvider('text', 1100, HighPopup);
+
+      // when
+      act(() => {
+        eventBus.fire('propertiesPanel.openPopup', {
+          entryId: 'foo',
+          type: 'text',
+          value: 'hello world'
+        });
+      });
+
+      // then
+      expect(domQuery('.high-popup', container)).to.exist;
+      expect(domQuery('.low-popup', container)).not.to.exist;
     }));
 
   });
