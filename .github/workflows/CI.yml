@@ -1,17 +1,19 @@
 name: CI
 on: [ push, pull_request ]
+permissions:
+  contents: read
+
 jobs:
   Build:
 
     strategy:
       matrix:
-        os: [ macos-latest, ubuntu-latest, windows-latest ]
-        node-version: [ 24 ]
-      fail-fast: false
+        os: [ ubuntu-latest ]
+        node-version: &node-versions [ 24 ]
 
     runs-on: ${{ matrix.os }}
 
-    steps:
+    steps: &build-steps
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
     - name: Use Node.js
@@ -34,10 +36,45 @@ jobs:
       env:
         TEST_BROWSERS: ChromeHeadless
       run: npm run all
-    - name: Upload coverage
+    - name: Save coverage
       if: runner.os == 'Linux'
-      uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
+        name: coverage
+        path: coverage/lcov.info
+        if-no-files-found: error
+        retention-days: 1
+
+  # Coverage only depends on the Linux build.
+  OtherPlatforms:
+    name: Build (${{ matrix.os }}, ${{ matrix.node-version }})
+    strategy:
+      matrix:
+        os: [ macos-latest, windows-latest ]
+        node-version: *node-versions
+      fail-fast: false
+    runs-on: ${{ matrix.os }}
+    steps: *build-steps
+
+  # Keep OIDC credentials out of dependency installation and test runs.
+  Codecov:
+    needs: Build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      with:
+        persist-credentials: false
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: coverage
+        path: coverage
+    - name: Upload coverage
+      uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      with:
+        use_oidc: true
+        files: coverage/lcov.info
+        disable_search: true
         fail_ci_if_error: true
-      env:
-        CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
