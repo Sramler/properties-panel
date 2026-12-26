@@ -50,7 +50,8 @@ jobs:
     name: Build (${{ matrix.os }}, ${{ matrix.node-version }})
     strategy:
       matrix:
-        os: [ macos-latest, windows-latest ]
+        # Avoid ARM64 runner capacity limits while keeping macOS tests required.
+        os: [ macos-26-intel, windows-latest ]
         node-version: *node-versions
       fail-fast: false
     runs-on: ${{ matrix.os }}
