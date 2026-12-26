@@ -30,6 +30,7 @@ import {
   ToggleSwitchEntry,
   isToggleSwitchEntryEdited,
   FeelEntry,
+  FeelNumberEntry,
   FeelTemplatingEntry,
   isFeelEntryEdited
 } from 'src/components/entries';
@@ -87,7 +88,7 @@ insertCSS('example.css', `
   }
 `);
 
-const singleStart = window.__env__?.SINGLE_START;
+const singleStart = window.__env__?.SINGLE_START === 'example';
 
 describe('Example', function() {
 
@@ -110,6 +111,7 @@ describe('Example', function() {
     // then — keep open for interactive use with SINGLE_START
     await new Promise(() => {});
   });
+
 });
 
 
@@ -142,19 +144,28 @@ const layoutConfig = {};
 const noop = () => {};
 
 /**
- * Collect the ids of all entries across groups (including nested list items).
+ * Collect the ids of all entries across groups (including nested list items),
+ * optionally filtered by a predicate.
  */
-function collectEntryIds(groups) {
+function collectEntryIds(groups, filterEntry = () => true) {
   const ids = [];
 
   groups.forEach(group => {
-    (group.entries || []).forEach(entry => ids.push(entry.id));
+    (group.entries || []).forEach(entry => filterEntry(entry) && ids.push(entry.id));
     (group.items || []).forEach(item => {
-      (item.entries || []).forEach(entry => ids.push(entry.id));
+      (item.entries || []).forEach(entry => filterEntry(entry) && ids.push(entry.id));
     });
   });
 
   return ids;
+}
+
+/**
+ * Entries whose component does not consume diagnostics/errors, and should
+ * therefore be excluded from the "show errors/diagnostics" demo toggles.
+ */
+function supportsDiagnostics(entry) {
+  return entry.component !== ToggleSwitchComponent;
 }
 
 new Popup(eventBus, {});
@@ -163,7 +174,7 @@ new PopupRenderer(eventBus);
 function ExampleApp() {
   const [ , forceUpdate ] = useReducer(x => x + 1, 0);
 
-  const [ showErrors, setShowErrors ] = useState(false);
+  const [ mode, setMode ] = useState('none');
 
   const updateElement = useCallback((key, value) => {
     element[key] = value;
@@ -229,6 +240,16 @@ function ExampleApp() {
           isEdited: isFeelEntryEdited,
           label: 'Condition',
           description: 'Optional FEEL condition (toggle FEEL mode with = prefix).',
+          feel: 'optional',
+          updateElement,
+          element
+        },
+        {
+          id: 'retries',
+          component: FeelNumberEntryComponent,
+          isEdited: isFeelEntryEdited,
+          label: 'Retries',
+          description: 'Optional FEEL number (toggle FEEL mode with = prefix).',
           feel: 'optional',
           updateElement,
           element
@@ -337,26 +358,75 @@ function ExampleApp() {
     }
   ];
 
-  const toggleErrors = event => {
-    const active = event.target.checked;
+  // errors and diagnostics feed the same store, so only one can be shown
+  // at a time: model it as a radio group rather than two checkboxes
+  const selectMode = newMode => {
+    setMode(newMode);
 
-    setShowErrors(active);
+    if (newMode === 'errors') {
+      const errors = collectEntryIds(groups).reduce((acc, id) => {
+        acc[id] = 'This field is invalid.';
 
-    const errors = active ? collectEntryIds(groups).reduce((acc, id) => {
-      acc[id] = 'This field is invalid.';
+        return acc;
+      }, {});
+
+      eventBus.fire('propertiesPanel.setErrors', { errors });
+      return;
+    }
+
+    const severities = [ 'info', 'warning', 'error' ];
+
+    const actionLabels = [ 'Fix', 'Ask an agent', 'Input from an agent' ];
+
+    const diagnostics = {};
+
+    newMode === 'diagnostics' && collectEntryIds(groups, supportsDiagnostics).reduce((acc, id, idx) => {
+      const severity = severities[ idx % severities.length ];
+      const label = actionLabels[ idx % actionLabels.length ];
+
+      // every second info is a bare action, explained by its tooltip only
+      const bare = severity === 'info' && idx % 2 === 0;
+
+      const message = bare ? '' : severity === 'info'
+        ? 'This is an example info notice that is intentionally long, so that it wraps across several lines to check how the icon behaves alongside wrapped text.'
+        : `This is an example ${ severity }.`;
+
+      acc[id] = [ {
+        severity,
+        message,
+        action: {
+          label,
+          tooltip: `${ label } for this example ${ severity }`,
+          onClick: () => {
+
+            // resolving the diagnostic makes the action disappear
+            delete diagnostics[ id ];
+
+            eventBus.fire('propertiesPanel.setDiagnostics', { diagnostics: { ...diagnostics } });
+          }
+        }
+      } ];
 
       return acc;
-    }, {}) : {};
+    }, diagnostics);
 
-    eventBus.fire('propertiesPanel.setErrors', { errors });
+    eventBus.fire('propertiesPanel.setDiagnostics', { diagnostics });
   };
 
   return (
     <div class="bio-properties-panel" style="display: flex; flex-direction: column; height: 100%;">
       <div style="padding: 6px 8px; border-bottom: 1px solid #ccc;">
         <label style="font-size: 12px; display: flex; align-items: center; gap: 6px;">
-          <input type="checkbox" checked={ showErrors } onChange={ toggleErrors } />
+          <input type="radio" name="mode" checked={ mode === 'none' } onChange={ () => selectMode('none') } />
+          Show nothing
+        </label>
+        <label style="font-size: 12px; display: flex; align-items: center; gap: 6px;">
+          <input type="radio" name="mode" checked={ mode === 'errors' } onChange={ () => selectMode('errors') } />
           Show errors on all controls
+        </label>
+        <label style="font-size: 12px; display: flex; align-items: center; gap: 6px;">
+          <input type="radio" name="mode" checked={ mode === 'diagnostics' } onChange={ () => selectMode('diagnostics') } />
+          Show diagnostics on all supported controls
         </label>
       </div>
       <div style="border: 2px dashed #888; margin: 4px;">
@@ -486,6 +556,21 @@ function FeelEntryComponent(props) {
       { name: 'customer', info: 'Customer context object' },
       { name: 'order', info: 'Current order data' }
     ]
+  });
+}
+
+function FeelNumberEntryComponent(props) {
+  const { id, element, label, description, feel, updateElement } = props;
+
+  return FeelNumberEntry({
+    id,
+    element,
+    label,
+    description,
+    feel,
+    debounce: fn => fn,
+    getValue: () => element[id] ?? '',
+    setValue: (val) => updateElement(id, val)
   });
 }
 

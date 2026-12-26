@@ -10,9 +10,10 @@ import { Popup } from './Popup';
  * @property {Function} onClose
  * @property {string} title
  * @property {string} value
- * @property {Object} [position]
  * @property {HTMLElement} [sourceElement]
- * @property {Object} [eventBus]
+ * @property {number} [width]
+ * @property {number} [height]
+ * @property {{top: number, left: number}} [position]
  */
 
 export const TEXT_POPUP_WIDTH = 700;
@@ -33,9 +34,10 @@ export function TextPopup(props) {
     onClose,
     title,
     value,
-    position,
     sourceElement,
-    eventBus
+    width = TEXT_POPUP_WIDTH,
+    height = TEXT_POPUP_HEIGHT,
+    position
   } = props;
 
   const editorRef = useRef();
@@ -56,20 +58,20 @@ export function TextPopup(props) {
   return (
     <Popup
       className="bio-properties-panel-text-popup"
-      position={ position }
       title={ title }
       returnFocus={ false }
       closeOnEscape={ true }
       delayInitialFocus={ false }
       onClose={ onClose }
       onPostDeactivate={ handleSetReturnFocus }
-      height={ TEXT_POPUP_HEIGHT }
-      width={ TEXT_POPUP_WIDTH }
+      height={ height }
+      width={ width }
+      position={ position }
+      resizable
       ref={ popupRef }
     >
       <Popup.Title
         title={ title }
-        eventBus={ eventBus }
         showCloseButton={ true }
         closeButtonTooltip="Save and close"
         onClose={ onClose }

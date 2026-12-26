@@ -1,4 +1,5 @@
 import Description from '../Description';
+import DiagnosticMessage from '../Diagnostic';
 import TemplatingEditor from '../templating/TemplatingEditor';
 
 import {
@@ -17,7 +18,8 @@ import { isFunction, isString } from 'min-dash';
 
 import {
   useDebounce,
-  useError,
+  useDiagnosticClass,
+  useDisplayedDiagnostic,
   useShowEntryEvent,
   useStaticCallback
 } from '../../../hooks';
@@ -192,6 +194,20 @@ function FeelTextfield(props) {
   };
 
   const handleOnKeyDown = e => {
+
+    // number inputs do not accept `=`, convert to FEEL explicitly
+    // if the field is empty; caret position is not exposed for number inputs
+    const isCommand = (e.ctrlKey || e.metaKey) && !e.getModifierState?.('AltGraph');
+
+    if (e.key === '=' && !isCommand && !feelActive && isFeelOptional(feel) && !disabled && e.target.type === 'number' && !e.target.value) {
+      e.preventDefault();
+      handleFeelToggle();
+
+      // number inputs expose no caret position
+      _setFocus(Infinity);
+      return;
+    }
+
     if (isCmdWithChar(e)) {
       handleInput.flush?.();
     }
@@ -208,13 +224,23 @@ function FeelTextfield(props) {
     }
   });
 
+  const applyPopupDraft = useStaticCallback((newValue) => {
+    if (newValue !== localValue) {
+      setAndCommitValue(newValue);
+    }
+  });
+
   const handleOpenPopup = (type = 'feel') => {
+    let draft;
+
     const isOpen = eventBus.fire('propertiesPanel.openPopup', {
       element,
       entryId: id,
       hostLanguage,
       label,
-      onInput: handleInputChange,
+      onInput: (newValue) => {
+        draft = feelActive ? '=' + newValue : newValue;
+      },
       singleLine,
       sourceElement: editorRef.current,
       tooltipContainer,
@@ -225,7 +251,21 @@ function FeelTextfield(props) {
     });
 
     if (isOpen) {
+      const commitDraft = () => {
+        if (draft !== undefined) {
+          const value = draft;
+          draft = undefined;
+
+          applyPopupDraft(value);
+        }
+      };
+
+      eventBus.on('propertiesPanelPopup.commit', commitDraft);
+
       eventBus.once('propertiesPanelPopup.close', () => {
+        eventBus.off('propertiesPanelPopup.commit', commitDraft);
+        commitDraft();
+
         setIsPopupOpen(false);
       });
     }
@@ -445,28 +485,22 @@ const OptionalFeelNumberField = forwardRef((props, ref) => {
     max,
     step,
     onFocus,
-    onBlur
+    onBlur,
+    onKeyDown
   } = props;
 
   const inputRef = useRef();
 
-  // To be consistent with the FEEL editor, set focus at start of input
-  // this ensures clean editing experience when switching with the keyboard
+  // Number inputs do not support selection ranges,
+  // so the focus position is ignored and the input is only focused
   ref.current = {
-    focus: (position) => {
+    focus: () => {
       const input = inputRef.current;
       if (!input) {
         return;
       }
 
       input.focus();
-      if (typeof position === 'number' && position !== Infinity) {
-        if (position > value.length) {
-          position = value.length;
-        }
-        input.setSelectionRange(position, position);
-      }
-
     }
   };
 
@@ -483,6 +517,7 @@ const OptionalFeelNumberField = forwardRef((props, ref) => {
     value={ value }
     onFocus={ onFocus }
     onBlur={ onBlur }
+    onKeyDown={ onKeyDown }
   />;
 });
 
@@ -621,7 +656,7 @@ const OptionalFeelCheckbox = forwardRef((props, ref) => {
  * @param {Function} props.getValue
  * @param {Function} props.setValue
  * @param {Function} props.tooltipContainer
- * @param {Function} props.validate
+ * @param {import('../../util/diagnostics').ValidateFunction} props.validate
  * @param {Function} props.show
  * @param {Function} props.example
  * @param {Array} props.variables
@@ -655,8 +690,8 @@ export default function FeelEntry(props) {
     translate = translateFallback
   } = props;
 
-  const [ validationError, setValidationError ] = useState(null);
-  const [ localError, setLocalError ] = useState(null);
+  const [ validationDiagnostic, setValidationDiagnostic ] = useState(null);
+  const [ lintDiagnostic, setLintDiagnostic ] = useState(null);
 
   let value = getValue(element);
 
@@ -664,7 +699,7 @@ export default function FeelEntry(props) {
     if (isFunction(validate)) {
       const newValidationError = validate(value) || null;
 
-      setValidationError(newValidationError);
+      setValidationDiagnostic(newValidationError);
     }
   }, [ value, validate ]);
 
@@ -680,24 +715,24 @@ export default function FeelEntry(props) {
       }
 
       setValue(newValue, newValidationError);
-      setValidationError(newValidationError);
+      setValidationDiagnostic(newValidationError);
     }
   });
 
   const onError = useCallback(err => {
-    setLocalError(err);
+    setLintDiagnostic(err);
   }, []);
 
-  const temporaryError = useError(id);
-
-  const error = temporaryError || localError || validationError;
+  // most severe wins, externally provided diagnostics win ties
+  const diagnostic = useDisplayedDiagnostic(id, [ lintDiagnostic, validationDiagnostic ]);
+  const diagnosticClass = useDiagnosticClass(diagnostic);
 
   return (
     <div
       class={ classnames(
         props.class,
         'bio-properties-panel-entry',
-        error ? 'has-error' : '')
+        diagnosticClass)
       }
       data-entry-id={ id }>
       <FeelTextfield
@@ -723,7 +758,7 @@ export default function FeelEntry(props) {
         tooltipContainer={ tooltipContainer }
         OptionalComponent={ props.OptionalComponent }
         tooltip={ tooltip } />
-      {error && <div class="bio-properties-panel-error">{error}</div>}
+      <DiagnosticMessage diagnostic={ diagnostic } forId={ id } element={ element } />
       <Description forId={ id } element={ element } value={ description } />
     </div>
   );
@@ -744,7 +779,7 @@ export default function FeelEntry(props) {
  * @param {Function} props.getValue
  * @param {Function} props.setValue
  * @param {Function} props.tooltipContainer
- * @param {Function} props.validate
+ * @param {import('../../util/diagnostics').ValidateFunction} props.validate
  * @param {Function} props.show
  * @param {Function} props.example
  * @param {Array} props.variables
@@ -767,7 +802,7 @@ export function FeelNumberEntry(props) {
  * @param {Function} props.getValue
  * @param {Function} props.setValue
  * @param {Function} props.tooltipContainer
- * @param {Function} props.validate
+ * @param {import('../../util/diagnostics').ValidateFunction} props.validate
  * @param {Function} props.show
  * @param {Function} props.example
  * @param {Array} props.variables
@@ -791,7 +826,7 @@ export function FeelTextAreaEntry(props) {
  * @param {Function} props.getValue
  * @param {Function} props.setValue
  * @param {Function} props.tooltipContainer
- * @param {Function} props.validate
+ * @param {import('../../util/diagnostics').ValidateFunction} props.validate
  * @param {Function} props.show
  * @param {Function} props.example
  * @param {Array} props.variables
@@ -814,7 +849,7 @@ export function FeelToggleSwitchEntry(props) {
  * @param {Function} props.getValue
  * @param {Function} props.setValue
  * @param {Function} props.tooltipContainer
- * @param {Function} props.validate
+ * @param {import('../../util/diagnostics').ValidateFunction} props.validate
  * @param {Function} props.show
  * @param {Function} props.example
  * @param {Array} props.variables
@@ -839,7 +874,7 @@ export function FeelCheckboxEntry(props) {
  * @param {Function} props.getValue
  * @param {Function} props.setValue
  * @param {Function} props.tooltipContainer
- * @param {Function} props.validate
+ * @param {import('../../util/diagnostics').ValidateFunction} props.validate
  * @param {Function} props.show
  * @param {Function} props.example
  * @param {Array} props.variables

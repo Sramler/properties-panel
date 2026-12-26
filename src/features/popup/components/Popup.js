@@ -1,18 +1,25 @@
 import { forwardRef } from 'preact/compat';
 
-import { useEffect, useRef } from 'preact/hooks';
+import { useContext, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 
 import classNames from 'classnames';
 
 import * as focusTrap from 'focus-trap';
 
+import { isDefined } from 'min-dash';
+
 import { DragIcon, CloseIcon } from '../../../components/icons';
+
+import { EventContext } from '../../../context';
 
 import { createDragger } from '../../../components/util/dragger';
 
 { /* Required to break up imports, see https://github.com/babel/babel/issues/15156 */ }
 
 const noop = () => {};
+
+export const POPUP_MIN_WIDTH = 300;
+export const POPUP_MIN_HEIGHT = 200;
 
 /**
  * A generic popup component.
@@ -23,6 +30,9 @@ const noop = () => {};
  * @param {{top: number, left: number}} [props.position]
  * @param {number} [props.width]
  * @param {number} [props.height]
+ * @param {boolean} [props.resizable=false]
+ * @param {number} [props.minWidth=300]
+ * @param {number} [props.minHeight=200]
  * @param {Function} props.onClose
  * @param {Function} [props.onPostActivate]
  * @param {Function} [props.onPostDeactivate]
@@ -41,6 +51,9 @@ function PopupComponent(props, globalRef) {
     position,
     width,
     height,
+    resizable = false,
+    minWidth = POPUP_MIN_WIDTH,
+    minHeight = POPUP_MIN_HEIGHT,
     onClose,
     onPostActivate = noop,
     onPostDeactivate = noop,
@@ -71,14 +84,22 @@ function PopupComponent(props, globalRef) {
     }
   };
 
-  let style = {};
+  const { top, left } = position || getCenterPosition(
+    width,
+    height,
+    resizable ? { minWidth, minHeight } : null
+  );
 
-  if (position) {
-    style = {
-      ...style,
-      top: position.top + 'px',
-      left: position.left + 'px',
-    };
+  const style = {};
+
+  if (resizable) {
+    style.minWidth = `min(${minWidth}px, 90vw)`;
+    style.minHeight = `min(${minHeight}px, 90vh)`;
+  }
+
+  if (isDefined(top) && isDefined(left)) {
+    style.top = top + 'px';
+    style.left = left + 'px';
   }
 
   if (width) {
@@ -88,6 +109,18 @@ function PopupComponent(props, globalRef) {
   if (height) {
     style.height = height + 'px';
   }
+
+  useLayoutEffect(() => {
+    if (!position || !popupRef.current) {
+      return;
+    }
+
+    const popup = popupRef.current;
+    const { width, height } = popup.getBoundingClientRect();
+
+    popup.style.top = Math.max(0, Math.min(position.top, window.innerHeight - height)) + 'px';
+    popup.style.left = Math.max(0, Math.min(position.left, window.innerWidth - width)) + 'px';
+  }, [ position, width, height, popupRef ]);
 
   useEffect(() => {
     if (popupRef.current) {
@@ -127,7 +160,7 @@ function PopupComponent(props, globalRef) {
       ref={ popupRef }
       onKeyDown={ handleKeydown }
       role="dialog"
-      class={ classNames('bio-properties-panel-popup', className) }
+      class={ classNames('bio-properties-panel-popup', 'bio-theme-parent', resizable && 'resizable', className) }
       style={ style }
     >
       {props.children}
@@ -141,12 +174,19 @@ Popup.Title = Title;
 Popup.Body = Body;
 Popup.Footer = Footer;
 
+export {
+  Title as PopupTitle,
+  Body as PopupBody,
+  Footer as PopupFooter
+};
+
 function Title(props) {
+  const { eventBus } = useContext(EventContext);
+
   const {
     children,
     className,
     draggable,
-    eventBus,
     title,
     showCloseButton = false,
     closeButtonTooltip = 'Close popup',
@@ -275,6 +315,37 @@ function Footer(props) {
 }
 
 // helpers //////////////////////
+
+/**
+ * Center the popup in the viewport, based on its own dimensions.
+ *
+ * @param {number} [width]
+ * @param {number} [height]
+ * @param {{ minWidth: number, minHeight: number }} [constraints]
+ */
+function getCenterPosition(width, height, constraints) {
+  if (!width || !height) {
+    return {};
+  }
+
+  const viewportWidth = window.innerWidth || document.documentElement.clientWidth;
+  const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+
+  // account for size constraints applied to resizable popups
+  if (constraints) {
+    width = constrainDimension(width, constraints.minWidth, viewportWidth * 0.9);
+    height = constrainDimension(height, constraints.minHeight, viewportHeight * 0.9);
+  }
+
+  return {
+    left: Math.max(0, (viewportWidth - width) / 2),
+    top: Math.max(0, (viewportHeight - height) / 2)
+  };
+}
+
+function constrainDimension(value, min, max) {
+  return Math.max(Math.min(value, max), Math.min(min, max));
+}
 
 function isTab(event) {
   return event.key === 'Tab';

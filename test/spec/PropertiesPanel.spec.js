@@ -19,11 +19,17 @@ import {
   insertCoreStyles
 } from 'test/TestHelper';
 
+import EventBus from 'diagram-js/lib/core/EventBus';
+
 import PropertiesPanel from 'src/PropertiesPanel';
 
 import ListGroup from 'src/components/ListGroup';
 import List from 'src/components/entries/List';
 import Collapsible from 'src/components/entries/Collapsible';
+
+import { TextFieldEntry } from 'src/components/entries';
+
+import { useDiagnostics, useError } from 'src/hooks';
 
 import {
   HeaderProvider,
@@ -58,8 +64,8 @@ describe('<PropertiesPanel>', function() {
     parent.appendChild(container);
   });
 
-
   afterEach(cleanup);
+
 
   it('should render (no element)', function() {
 
@@ -603,6 +609,205 @@ describe('<PropertiesPanel>', function() {
   });
 
 
+  describe('diagnostics', function() {
+
+    const groups = [
+      {
+        id: 'group-1',
+        label: 'Group 1',
+        entries: [
+          { id: 'entry-1', component: DiagnosticsEntry }
+        ]
+      }
+    ];
+
+    it('should set diagnostics through event', function() {
+
+      // given
+      const eventBus = new EventBus();
+
+      const result = createPropertiesPanel({ container, element: noopElement, groups, eventBus });
+
+      // when
+      act(() => eventBus.fire('propertiesPanel.setDiagnostics', {
+        diagnostics: {
+          'entry-1': [ { severity: 'warning', message: 'bar' } ]
+        }
+      }));
+
+      // then
+      expect(domQuery('.diagnostics', result.container).textContent).to.eql('warning:bar');
+    });
+
+
+    it('should expose deprecated errors as diagnostics', function() {
+
+      // given
+      const eventBus = new EventBus();
+
+      const result = createPropertiesPanel({ container, element: noopElement, groups, eventBus });
+
+      // when
+      act(() => eventBus.fire('propertiesPanel.setErrors', {
+        errors: { 'entry-1': 'bar' }
+      }));
+
+      // then
+      expect(domQuery('.diagnostics', result.container).textContent).to.eql('error:bar');
+    });
+
+
+    it('should expose errors to deprecated consumers', function() {
+
+      // given
+      const eventBus = new EventBus();
+
+      const result = createPropertiesPanel({ container, element: noopElement, groups, eventBus });
+
+      // when
+      act(() => eventBus.fire('propertiesPanel.setDiagnostics', {
+        diagnostics: {
+          'entry-1': [ { severity: 'error', message: 'bar' } ]
+        }
+      }));
+
+      // then
+      expect(domQuery('.error', result.container).textContent).to.eql('bar');
+    });
+
+
+    it('should NOT expose warnings to deprecated consumers', function() {
+
+      // given
+      const eventBus = new EventBus();
+
+      const result = createPropertiesPanel({ container, element: noopElement, groups, eventBus });
+
+      // when
+      act(() => eventBus.fire('propertiesPanel.setDiagnostics', {
+        diagnostics: {
+          'entry-1': [ { severity: 'warning', message: 'bar' } ]
+        }
+      }));
+
+      // then
+      expect(domQuery('.error', result.container).textContent).to.be.empty;
+    });
+
+
+    it('should replace diagnostics when errors are set afterwards', function() {
+
+      // given
+      const eventBus = new EventBus();
+
+      const result = createPropertiesPanel({ container, element: noopElement, groups, eventBus });
+
+      act(() => eventBus.fire('propertiesPanel.setDiagnostics', {
+        diagnostics: {
+          'entry-1': [ { severity: 'warning', message: 'old diagnostic' } ]
+        }
+      }));
+
+      // when
+      act(() => eventBus.fire('propertiesPanel.setErrors', {
+        errors: { 'entry-1': 'new error' }
+      }));
+
+      // then
+      expect(domQuery('.diagnostics', result.container).textContent).to.eql('error:new error');
+    });
+
+
+    it('should replace errors when diagnostics are set afterwards', function() {
+
+      // given
+      const eventBus = new EventBus();
+
+      const result = createPropertiesPanel({ container, element: noopElement, groups, eventBus });
+
+      act(() => eventBus.fire('propertiesPanel.setErrors', {
+        errors: { 'entry-1': 'old error' }
+      }));
+
+      // when
+      act(() => eventBus.fire('propertiesPanel.setDiagnostics', {
+        diagnostics: {
+          'entry-1': [ { severity: 'warning', message: 'new diagnostic' } ]
+        }
+      }));
+
+      // then
+      expect(domQuery('.diagnostics', result.container).textContent).to.eql('warning:new diagnostic');
+      expect(domQuery('.error', result.container).textContent).to.be.empty;
+    });
+
+
+    describe('action', function() {
+
+      const textGroups = [
+        {
+          id: 'group-1',
+          label: 'Group 1',
+          entries: [
+            { id: 'entry-1', component: TextFieldComponent },
+            { id: 'entry-2', component: TextFieldComponent }
+          ]
+        }
+      ];
+
+      const diagnostics = {
+        'entry-1': [ {
+          severity: 'error',
+          message: 'bar',
+          action: { label: 'Fix', onClick: () => {} }
+        } ]
+      };
+
+      const layoutConfig = { groups: { 'group-1': { open: true } } };
+
+      let eventBus, result;
+
+      beforeEach(function() {
+        eventBus = new EventBus();
+
+        result = createPropertiesPanel({ container, element: noopElement, groups: textGroups, eventBus, layoutConfig });
+
+        act(() => eventBus.fire('propertiesPanel.setDiagnostics', { diagnostics }));
+      });
+
+
+      it('should restore focus to field if diagnostic is removed through event', function() {
+
+        // given
+        domQuery('.bio-properties-panel-diagnostic-action', result.container).focus();
+
+        // when
+        act(() => eventBus.fire('propertiesPanel.setDiagnostics', { diagnostics: {} }));
+
+        // then
+        expect(document.activeElement).to.equal(domQuery('#bio-properties-panel-entry-1', result.container));
+      });
+
+
+      it('should keep focus elsewhere if diagnostic is removed through event', function() {
+
+        // given
+        const other = domQuery('#bio-properties-panel-entry-2', result.container);
+
+        other.focus();
+
+        // when
+        act(() => eventBus.fire('propertiesPanel.setDiagnostics', { diagnostics: {} }));
+
+        // then
+        expect(document.activeElement).to.equal(other);
+      });
+
+    });
+
+  });
+
+
   describe('tooltip context', function() {
 
     it('should notify on tooltip loaded', function() {
@@ -626,6 +831,7 @@ describe('<PropertiesPanel>', function() {
       expect(tooltipLoadedSpy).to.have.been.calledOnce;
       expect(tooltipLoadedSpy).to.have.been.calledWith(tooltipConfig);
     });
+
 
     it('should use default config, given no config provided', async function() {
 
@@ -666,6 +872,7 @@ function createPropertiesPanel(options = {}, renderFn = render) {
     descriptionLoaded = noop,
     tooltipConfig,
     tooltipLoaded = noop,
+    eventBus,
     translate
   } = options;
 
@@ -681,12 +888,40 @@ function createPropertiesPanel(options = {}, renderFn = render) {
       descriptionLoaded={ descriptionLoaded }
       tooltipConfig={ tooltipConfig }
       tooltipLoaded={ tooltipLoaded }
+      eventBus={ eventBus }
       translate={ translate }
     />,
     {
       container
     }
   );
+}
+
+function TextFieldComponent(props) {
+  const { id, element } = props;
+
+  return TextFieldEntry({
+    id,
+    element,
+    label: id,
+    debounce: fn => fn,
+    getValue: () => '',
+    setValue: noop
+  });
+}
+
+function DiagnosticsEntry(props) {
+  const { id = 'entry-1' } = props;
+
+  const diagnostics = useDiagnostics(id);
+  const error = useError(id);
+
+  return <div class="bio-properties-panel-entry" data-entry-id={ id }>
+    <span class="diagnostics">
+      { diagnostics.map(({ severity, message }) => `${ severity }:${ message }`).join(',') }
+    </span>
+    <span class="error">{ error || '' }</span>
+  </div>;
 }
 
 function TestEntry(props) {

@@ -6,6 +6,102 @@ All notable changes to [`@bpmn-io/properties-panel`](https://github.com/bpmn-io/
 
 ___Note:__ Yet to be released changes appear here._
 
+## 3.62.0
+
+* `FEAT`: export `useDisplayedDiagnostic` hook, accepting local diagnostics ([#578](https://github.com/bpmn-io/properties-panel/pull/578))
+* `FEAT`: add `useDiagnosticClass` hook ([#578](https://github.com/bpmn-io/properties-panel/pull/578))
+
+## 3.61.0
+
+* `DEPS`: update to `focus-trap@8.2.6`
+* `DEPS`: update to `@codemirror/view@6.44.2`
+* `DEPS`: update to `@codemirror/lint@6.9.8`
+* `DEPS`: update to `@codemirror/language@6.13.1`
+* `DEPS`: update to `@codemirror/commands@6.11.2`
+* `DEPS`: update to `@codemirror/autocomplete@6.20.4`
+* `DEPS`: update to `@bpmn-io/feelers-editor@1.2.0`
+
+## 3.60.3
+
+* `FIX`: keep group header buttons on a single line, truncating their label if space is short ([#575](https://github.com/bpmn-io/properties-panel/pull/575))
+
+## 3.60.2
+
+* `FIX`: do not crash when IntersectionObserver is unavailable ([#572](https://github.com/bpmn-io/properties-panel/pull/572))
+
+## 3.60.1
+
+* `FIX`: preserve the popup's original FEEL mode when committing drafts ([#571](https://github.com/bpmn-io/properties-panel/pull/571))
+
+## 3.60.0
+
+* `FEAT`: allow committing FEEL popup edits without closing ([#569](https://github.com/bpmn-io/properties-panel/pull/569))
+* `FEAT`: remember popup size and position per properties panel layout ([#570](https://github.com/bpmn-io/properties-panel/pull/570))
+
+## 3.59.0
+
+* `FEAT`: make popup resizable ([#568](https://github.com/bpmn-io/properties-panel/pull/568))
+
+## 3.58.1
+
+* `FIX`: apply popup changes once on close ([#566](https://github.com/bpmn-io/properties-panel/pull/566))
+* `DEPS`: update to @bpmn-io/feel-editor@2.8.1 ([#566](https://github.com/bpmn-io/properties-panel/pull/566))
+
+## 3.58.0
+
+* `FEAT`: export `DiagnosticMessage` to render diagnostics in custom entries
+
+## 3.57.1
+
+* `FIX`: do not render an icon or message for diagnostics with an empty message, e.g. action-only diagnostics ([#562](https://github.com/bpmn-io/properties-panel/pull/562))
+
+## 3.57.0
+
+* `FEAT`: support `ariaLabel` on diagnostic actions ([#560](https://github.com/bpmn-io/properties-panel/pull/560))
+* `FEAT`: restore focus to the field when a focused diagnostic action unmounts ([#560](https://github.com/bpmn-io/properties-panel/pull/560))
+
+## 3.56.1
+
+* `FIX`: convert empty optional FEEL number fields to FEEL on `=` key press ([#559](https://github.com/bpmn-io/properties-panel/pull/559))
+
+## 3.56.0
+
+* `FEAT`: support entry diagnostics with `info`, `warning` and `error` severity, displaying the most severe one ([#554](https://github.com/bpmn-io/properties-panel/pull/554))
+* `FEAT`: set diagnostics through `propertiesPanel.setDiagnostics` ([#554](https://github.com/bpmn-io/properties-panel/pull/554))
+* `FEAT`: allow diagnostics to carry an action with a custom label and tooltip ([#554](https://github.com/bpmn-io/properties-panel/pull/554))
+* `FEAT`: allow `validate` to return a diagnostic ([#554](https://github.com/bpmn-io/properties-panel/pull/554))
+* `FEAT`: indicate the most severe diagnostic in group and list markers ([#554](https://github.com/bpmn-io/properties-panel/pull/554))
+* `FEAT`: allow `Tooltip` to skip its own tab stop via a `focusable` prop, for triggers that are already focusable ([#554](https://github.com/bpmn-io/properties-panel/pull/554))
+* `FIX`: mark checkbox entries with errors ([#554](https://github.com/bpmn-io/properties-panel/pull/554))
+* `FIX`: report the most severe templating lint error, not the first report ([#554](https://github.com/bpmn-io/properties-panel/pull/554))
+* `FEAT`: display an icon on `info` diagnostics
+* `FIX`: show externally provided errors over local ones in templating entries, consistent with all other entries ([#554](https://github.com/bpmn-io/properties-panel/pull/554))
+
+### Deprecation
+
+* `propertiesPanel.setErrors`, `ErrorsContext`, `useError` and `useErrors` in favor of their diagnostics counterparts ([#554](https://github.com/bpmn-io/properties-panel/pull/554))
+* `bio-properties-panel-error-message` and `bio-properties-panel-error-action` classes in favor of `bio-properties-panel-diagnostic-message` and `bio-properties-panel-diagnostic-action`, kept alongside them for backwards compatibility ([#554](https://github.com/bpmn-io/properties-panel/pull/554))
+
+## 3.55.0
+
+* `FEAT`: source color variables from `@bpmn-io/theme` ([#551](https://github.com/bpmn-io/properties-panel/pull/551))
+
+## 3.54.1
+
+* `FIX`: remove background from FEEL popup icon ([#555](https://github.com/bpmn-io/properties-panel/pull/555))
+
+## 3.54.0
+
+* `FEAT`: expose popup components ([#550](https://github.com/bpmn-io/properties-panel/pull/550))
+* `FIX`: center popup based on its own size ([#550](https://github.com/bpmn-io/properties-panel/pull/550))
+* `FIX`: release popup element reference on close ([#550](https://github.com/bpmn-io/properties-panel/pull/550))
+
+## 3.53.0
+
+* `FEAT`: add `--accent-*` theming tokens and `--accent` list badge ([#549](https://github.com/bpmn-io/properties-panel/pull/549))
+* `FIX`: reserve space for open pop-up button in FEEL editor ([#525](https://github.com/bpmn-io/properties-panel/pull/525))
+* `FIX`: use WCAG AA compliant accent color ([#549](https://github.com/bpmn-io/properties-panel/pull/549))
+
 ## 3.52.0
 
 * `FEAT`: add `--warning-badge-*` and `--error-badge-*` theming tokens ([#547](https://github.com/bpmn-io/properties-panel/pull/547))

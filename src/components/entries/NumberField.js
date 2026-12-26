@@ -1,4 +1,5 @@
 import Description from './Description';
+import DiagnosticMessage from './Diagnostic';
 import Tooltip from './Tooltip';
 
 import {
@@ -12,7 +13,8 @@ import classnames from 'classnames';
 import { isFunction } from 'min-dash';
 
 import {
-  useError
+  useDiagnosticClass,
+  useDisplayedDiagnostic
 } from '../../hooks';
 
 { /* Required to break up imports, see https://github.com/babel/babel/issues/15156 */ }
@@ -33,6 +35,7 @@ export function NumberField(props) {
     value = '',
     onFocus,
     onBlur,
+    onKeyDown,
     tooltip
   } = props;
 
@@ -83,6 +86,7 @@ export function NumberField(props) {
         onInput={ handleInput }
         onFocus={ onFocus }
         onBlur={ onBlur }
+        onKeyDown={ onKeyDown }
         step={ step }
         value={ localValue } />
     </div>
@@ -104,7 +108,7 @@ export function NumberField(props) {
  * @param {Function} props.onFocus
  * @param {Function} props.onBlur
  * @param {String} props.step
- * @param {Function} props.validate
+ * @param {import('../util/diagnostics').ValidateFunction} props.validate
  */
 export default function NumberFieldEntry(props) {
   const {
@@ -125,8 +129,7 @@ export default function NumberFieldEntry(props) {
     tooltip
   } = props;
 
-  const globalError = useError(id);
-  const [ localError, setLocalError ] = useState(null);
+  const [ localDiagnostic, setLocalDiagnostic ] = useState(null);
 
   let value = getValue(element);
 
@@ -134,7 +137,7 @@ export default function NumberFieldEntry(props) {
     if (isFunction(validate)) {
       const newValidationError = validate(value) || null;
 
-      setLocalError(newValidationError);
+      setLocalDiagnostic(newValidationError);
     }
   }, [ value, validate ]);
 
@@ -147,16 +150,18 @@ export default function NumberFieldEntry(props) {
       }
 
       setValue(newValue, newValidationError);
-      setLocalError(newValidationError);
+      setLocalDiagnostic(newValidationError);
     }
   };
 
-  const error = globalError || localError;
+  // most severe wins, externally provided diagnostics win ties
+  const diagnostic = useDisplayedDiagnostic(id, [ localDiagnostic ]);
+  const diagnosticClass = useDiagnosticClass(diagnostic);
 
   return (
     <div class={ classnames(
       'bio-properties-panel-entry',
-      error ? 'has-error' : '') } data-entry-id={ id }>
+      diagnosticClass) } data-entry-id={ id }>
       <NumberField
         debounce={ debounce }
         disabled={ disabled }
@@ -172,7 +177,7 @@ export default function NumberFieldEntry(props) {
         value={ value }
         tooltip={ tooltip }
       />
-      { error && <div class="bio-properties-panel-error">{ error }</div> }
+      <DiagnosticMessage diagnostic={ diagnostic } forId={ id } element={ element } />
       <Description forId={ id } element={ element } value={ description } />
     </div>
   );

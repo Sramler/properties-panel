@@ -16,12 +16,13 @@ import { Popup } from './Popup';
  * @property {string} value
  * @property {Array} [links]
  * @property {Array|Object} [variables]
- * @property {Object} [position]
  * @property {string} [hostLanguage]
  * @property {boolean} [singleLine]
  * @property {HTMLElement} [sourceElement]
  * @property {HTMLElement|string} [tooltipContainer]
- * @property {Object} [eventBus]
+ * @property {number} [width]
+ * @property {number} [height]
+ * @property {{top: number, left: number}} [position]
  */
 
 export const FEEL_POPUP_WIDTH = 700;
@@ -41,13 +42,14 @@ export function FeelPopup(props) {
     value,
     links,
     variables,
-    position,
     hostLanguage,
     singleLine,
     sourceElement,
     tooltipContainer,
-    eventBus,
     feelLanguageContext,
+    width = FEEL_POPUP_WIDTH,
+    height = FEEL_POPUP_HEIGHT,
+    position,
   } = props;
 
   const editorRef = useRef();
@@ -89,20 +91,20 @@ export function FeelPopup(props) {
   return (
     <Popup
       className="bio-properties-panel-feel-popup"
-      position={ position }
       title={ title }
       returnFocus={ false }
       closeOnEscape={ false }
       delayInitialFocus={ false }
       allowFocusMove={ (event) => !isSnippetNavigation(event) }
       onPostDeactivate={ handleSetReturnFocus }
-      height={ FEEL_POPUP_HEIGHT }
-      width={ FEEL_POPUP_WIDTH }
+      height={ height }
+      width={ width }
+      position={ position }
+      resizable
       ref={ popupRef }
     >
       <Popup.Title
         title={ title }
-        eventBus={ eventBus }
         showCloseButton={ true }
         closeButtonTooltip="Save and close"
         onClose={ onClose }

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState, useMemo, useRef } from 'preact/hooks';
 import { useStaticCallback, useShowEntryEvent } from '../../../hooks';
 import { isFunction } from 'min-dash';
-import { useError } from '../../../hooks';
+import { useDiagnosticClass, useDisplayedDiagnostic } from '../../../hooks';
 import classnames from 'classnames';
 import Description from '../Description';
+import DiagnosticMessage from '../Diagnostic';
 import TemplatingEditor from './TemplatingEditor';
 
 { /* Required to break up imports, see https://github.com/babel/babel/issues/15156 */ }
@@ -21,7 +22,7 @@ const noop = () => {};
  * @param {Function} props.getValue
  * @param {Function} props.setValue
  * @param {Function} props.tooltipContainer
- * @param {Function} props.validate
+ * @param {import('../../util/diagnostics').ValidateFunction} props.validate
  * @param {Function} props.show
  */
 export default function TemplatingEntry(props) {
@@ -39,8 +40,8 @@ export default function TemplatingEntry(props) {
     show = noop,
   } = props;
 
-  const [ validationError, setValidationError ] = useState(null);
-  const [ localError, setLocalError ] = useState(null);
+  const [ validationDiagnostic, setValidationDiagnostic ] = useState(null);
+  const [ lintDiagnostic, setLintDiagnostic ] = useState(null);
 
   let value = getValue(element);
 
@@ -48,7 +49,7 @@ export default function TemplatingEntry(props) {
     if (isFunction(validate)) {
       const newValidationError = validate(value) || null;
 
-      setValidationError(newValidationError);
+      setValidationDiagnostic(newValidationError);
     }
   }, [ value, validate ]);
 
@@ -64,22 +65,22 @@ export default function TemplatingEntry(props) {
       setValue(newValue, newValidationError);
     }
 
-    setValidationError(newValidationError);
+    setValidationDiagnostic(newValidationError);
   });
 
   const onError = useCallback(err => {
-    setLocalError(err);
+    setLintDiagnostic(err);
   }, []);
 
-  const temporaryError = useError(id);
-
-  const error = localError || temporaryError || validationError;
+  // most severe wins, externally provided diagnostics win ties
+  const diagnostic = useDisplayedDiagnostic(id, [ lintDiagnostic, validationDiagnostic ]);
+  const diagnosticClass = useDiagnosticClass(diagnostic);
 
   return (
     <div
       class={ classnames(
         'bio-properties-panel-entry',
-        error ? 'has-error' : '')
+        diagnosticClass)
       }
       data-entry-id={ id }>
       <Templating
@@ -93,7 +94,7 @@ export default function TemplatingEntry(props) {
         show={ show }
         value={ value }
         tooltipContainer={ tooltipContainer } />
-      {error && <div class="bio-properties-panel-error">{error}</div>}
+      <DiagnosticMessage diagnostic={ diagnostic } forId={ id } element={ element } />
       <Description forId={ id } element={ element } value={ description } />
     </div>
   );
@@ -145,7 +146,7 @@ function Templating(props) {
       return;
     }
 
-    const error = lint[0];
+    const error = errors[0];
     const message = `${error.source}: ${error.message}`;
 
     onError(message);
@@ -174,7 +175,7 @@ function Templating(props) {
         <TemplatingEditor
           name={ id }
           onInput={ handleInput }
-          contentAttributes={ { 'aria-labelledby': prefixIdLabel(id) } }
+          contentAttributes={ { 'id': prefixId(id), 'aria-labelledby': prefixIdLabel(id) } }
           disabled={ disabled }
           onLint={ handleLint }
           value={ localValue }
@@ -191,6 +192,10 @@ export function isEdited(node) {
 }
 
 // helpers /////////////////
+
+function prefixId(id) {
+  return `bio-properties-panel-${ id }`;
+}
 
 function prefixIdLabel(id) {
   return `bio-properties-panel-feelers-${id}-label`;

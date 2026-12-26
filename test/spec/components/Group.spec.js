@@ -32,6 +32,7 @@ import Group from 'src/components/Group';
 
 import {
   PropertiesPanelContext,
+  DiagnosticsContext,
   ErrorsContext
 } from 'src/context';
 import { fireEvent, waitFor } from '@testing-library/preact';
@@ -66,6 +67,37 @@ describe('<Group>', function() {
 
     // then
     expect(domQuery('.bio-properties-panel-group', result.container)).to.exist;
+  });
+
+
+  describe('without IntersectionObserver', function() {
+
+    let originalDescriptor;
+
+    beforeEach(function() {
+      originalDescriptor = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
+
+      // simulate environment without IntersectionObserver, e.g. jsdom
+      delete window.IntersectionObserver;
+    });
+
+    afterEach(function() {
+      Object.defineProperty(window, 'IntersectionObserver', originalDescriptor);
+    });
+
+
+    it('should render', function() {
+
+      // assume
+      expect(typeof IntersectionObserver).to.eql('undefined');
+
+      // when
+      const result = createGroup({ container });
+
+      // then
+      expect(domQuery('.bio-properties-panel-group', result.container)).to.exist;
+    });
+
   });
 
 
@@ -254,6 +286,59 @@ describe('<Group>', function() {
       expect(errorMarker).to.exist;
     });
 
+
+    it('should show warning marker', function() {
+
+      // given
+      const entries = createEntries();
+      const diagnostics = { 'entry-1': [ { severity: 'warning', message: 'message' } ] };
+
+      // when
+      const result = createGroup({ container, label: 'Group', entries, diagnostics });
+
+      const header = domQuery('.bio-properties-panel-group-header', result.container);
+
+      // then
+      expect(domQuery('.bio-properties-panel-dot--warning', header)).to.exist;
+    });
+
+
+    it('should show error marker over warning marker', function() {
+
+      // given
+      const entries = createEntries();
+      const diagnostics = {
+        'entry-1': [ { severity: 'warning', message: 'message' } ],
+        'entry-2': [ { severity: 'error', message: 'message' } ]
+      };
+
+      // when
+      const result = createGroup({ container, label: 'Group', entries, diagnostics });
+
+      const header = domQuery('.bio-properties-panel-group-header', result.container);
+
+      // then
+      expect(domQuery('.bio-properties-panel-dot--error', header)).to.exist;
+      expect(domQuery('.bio-properties-panel-dot--warning', header)).to.not.exist;
+    });
+
+
+    it('should NOT show marker for info', function() {
+
+      // given
+      const entries = createEntries();
+      const diagnostics = { 'entry-1': [ { severity: 'info', message: 'message' } ] };
+
+      // when
+      const result = createGroup({ container, label: 'Group', entries, diagnostics });
+
+      const header = domQuery('.bio-properties-panel-group-header', result.container);
+
+      // then
+      expect(domQuery('.bio-properties-panel-dot--error', header)).to.not.exist;
+      expect(domQuery('.bio-properties-panel-dot--warning', header)).to.not.exist;
+    });
+
   });
 
 
@@ -349,7 +434,7 @@ describe('<Group>', function() {
         container,
         label: 'Group',
         entries,
-        errors: { 'entry-1': [ 'error' ] },
+        errors: { 'entry-1': 'error' },
         translate
       });
 
@@ -357,6 +442,23 @@ describe('<Group>', function() {
 
       // then
       expect(domAttr(dataMarker, 'title')).to.eql('Translated: Section contains an error');
+    });
+
+
+    it('should render translated warning marker title', function() {
+
+      // given
+      const result = createGroup({
+        container,
+        label: 'Group',
+        entries: createEntries(),
+        diagnostics: { 'entry-1': [ { severity: 'warning', message: 'message' } ] },
+        translate
+      });
+
+      // then
+      const dataMarker = domQuery('.bio-properties-panel-dot--warning', result.container);
+      expect(domAttr(dataMarker, 'title')).to.eql('Translated: Section contains a warning');
     });
 
   });
@@ -462,16 +564,19 @@ function createEntries(options = {}) {
 function createGroup(options = {}) {
   const {
     container,
-    errors = {}
+    errors = {},
+    diagnostics = {}
   } = options;
 
 
   return render(
-    <ErrorsContext.Provider value={ { errors } }>
-      <MockLayout>
-        <Group id="Example" { ...options } />
-      </MockLayout>
-    </ErrorsContext.Provider>,
+    <DiagnosticsContext.Provider value={ { diagnostics } }>
+      <ErrorsContext.Provider value={ { errors } }>
+        <MockLayout>
+          <Group id="Example" { ...options } />
+        </MockLayout>
+      </ErrorsContext.Provider>
+    </DiagnosticsContext.Provider>,
     {
       container
     }

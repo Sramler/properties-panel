@@ -1,4 +1,4 @@
-import { getPopupPosition, getPopupTitle } from './components/helpers';
+import { getPopupTitle } from './components/helpers';
 import { FeelPopup, TextPopup } from './components';
 
 const DEFAULT_POPUP_TYPE = 'text';
@@ -42,7 +42,8 @@ export class Popup {
 
     eventBus.on([
       'propertiesPanel.closePopup',
-      'propertiesPanel.detach'
+      'propertiesPanel.detach',
+      'diagram.destroy'
     ], () => {
       this.close();
     });
@@ -115,6 +116,15 @@ export class Popup {
   }
 
   /**
+   * Apply pending FEEL changes without closing the popup.
+   */
+  commit() {
+    if (this._isOpen) {
+      this._eventBus.fire('propertiesPanelPopup.commit');
+    }
+  }
+
+  /**
    * Close the popup.
    */
   close() {
@@ -141,6 +151,7 @@ export class Popup {
       container: this._config.feelPopupContainer,
       config: {
         ...context,
+        type,
         component,
         links: this._config.getFeelPopupLinks?.(type) || [],
         onClose: () => {
@@ -151,7 +162,6 @@ export class Popup {
             sourceElement && sourceElement.focus();
           }, 0);
         },
-        position: getPopupPosition(),
         title: getPopupTitle({ element, label })
       }
     });
