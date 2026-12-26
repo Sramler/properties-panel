@@ -35,6 +35,8 @@ module.exports = function(karma) {
       [ suite ]: [ 'webpack', 'env' ]
     },
 
+    envPreprocessor: [ 'CI' ],
+
     reporters: [ 'tldr' ].concat(coverage ? 'coverage' : []),
 
     coverageReporter: {
